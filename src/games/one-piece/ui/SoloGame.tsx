@@ -1,5 +1,7 @@
 "use client";
 import { DeckArt } from "@/components/CardTile";
+import { restoreArt } from "@/core/card-art";
+import { opCatalogCard } from "../catalog";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -31,7 +33,7 @@ export function SoloGame() {
   }, [requested]);
   const [goingFirst, setGoingFirst] = useState(boot?.goingFirst ?? true);
   const [history, setHistory] = useState<History<OPPlayerState>>(() =>
-    createHistory(boot?.state ?? newGame(decks.byId(deckId) ?? decks.active, goingFirst), OP_RULES.historyLimit),
+    createHistory(boot ? restoreArt(boot.state, opCatalogCard) : newGame(decks.byId(deckId) ?? decks.active, goingFirst), OP_RULES.historyLimit),
   );
   const [game, setGame] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
@@ -83,52 +85,54 @@ export function SoloGame() {
         }
       />
       <main className="solo mx-auto max-w-6xl px-2 pt-2">
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          <select
-            className="min-h-11 min-w-0 flex-1 rounded-lg bg-slate-800 px-2"
-            value={deckId}
-            data-testid="deck-select"
-            aria-label="Deck"
-            onChange={(e) => {
-              setDeckId(e.target.value);
-              decks.setActiveId(e.target.value);
-              reset(e.target.value, goingFirst);
-            }}
-          >
-            {decks.all.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.sample ? "★ " : ""}
-                {d.name}
-              </option>
-            ))}
-          </select>
-          <div className="flex rounded-lg border border-slate-700" role="group" aria-label="Turn order">
-            {[true, false].map((f) => (
-              <button
-                key={String(f)}
-                type="button"
-                data-testid={f ? "go-first" : "go-second"}
-                aria-pressed={goingFirst === f}
-                className={`min-h-11 px-3 text-sm font-semibold ${goingFirst === f ? "bg-sky-600 text-white" : "text-slate-300"}`}
-                onClick={() => {
-                  setGoingFirst(f);
-                  reset(deckId, f);
-                }}
-              >
-                {f ? "1st" : "2nd"}
-              </button>
-            ))}
+        <div className="solo-controls">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <select
+              className="min-h-11 min-w-0 flex-1 rounded-lg bg-slate-800 px-2"
+              value={deckId}
+              data-testid="deck-select"
+              aria-label="Deck"
+              onChange={(e) => {
+                setDeckId(e.target.value);
+                decks.setActiveId(e.target.value);
+                reset(e.target.value, goingFirst);
+              }}
+            >
+              {decks.all.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.sample ? "★ " : ""}
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            <div className="flex rounded-lg border border-slate-700" role="group" aria-label="Turn order">
+              {[true, false].map((f) => (
+                <button
+                  key={String(f)}
+                  type="button"
+                  data-testid={f ? "go-first" : "go-second"}
+                  aria-pressed={goingFirst === f}
+                  className={`min-h-11 px-3 text-sm font-semibold ${goingFirst === f ? "bg-sky-600 text-white" : "text-slate-300"}`}
+                  onClick={() => {
+                    setGoingFirst(f);
+                    reset(deckId, f);
+                  }}
+                >
+                  {f ? "1st" : "2nd"}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-        <div className="mb-2 flex items-center justify-between gap-2 text-sm">
-          <span className="rounded-full bg-slate-800 px-3 py-1 text-xs font-bold" data-testid="turn-indicator">
-            {s.turn === 0 ? "Setup" : `Turn ${s.turn}`} · DON!! {s.donActive}/{s.donActive + s.donRested}
-          </span>
-          <DeckArt cards={Object.values(s.cards)} />
-          <span className="hidden text-xs text-slate-500 lg:inline">Keys: D draw · N next turn · M mulligan · Z undo · R reset</span>
+          <div className="mb-2 flex items-center justify-between gap-2 text-sm">
+            <span className="rounded-full bg-slate-800 px-3 py-1 text-xs font-bold" data-testid="turn-indicator">
+              {s.turn === 0 ? "Setup" : `Turn ${s.turn}`} · DON!! {s.donActive}/{s.donActive + s.donRested}
+            </span>
+            <DeckArt cards={Object.values(s.cards)} />
+          </div>
         </div>
         <OPBoard key={game} state={s} dispatch={dispatch} onUndo={doUndo} />
         <div className="mt-3">
+          <span className="hidden text-xs text-slate-500 lg:inline">Keys: D draw · N next turn · M mulligan · Z undo · R reset</span>
           <Disclaimer />
         </div>
       </main>

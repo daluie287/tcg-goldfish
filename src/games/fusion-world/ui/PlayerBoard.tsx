@@ -85,8 +85,9 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
         </div>
       )}
 
-      {/* Leader / life / deck / drop */}
-      <section className="leader-zone">
+      <div className="board-summary">
+        {/* Leader / life / deck / drop */}
+        <section className="leader-zone">
           <CardTile
             card={leader}
             awakened={s.leader.awakened}
@@ -107,128 +108,127 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
             </div>
             <p className="line-clamp-2 text-xs text-slate-300">{s.leader.awakened ? leader.awakenedEffect : leader.effect}</p>
           </div>
-        <div className="leader-counts grid grid-cols-3 gap-1 text-center">
-          <div className="rounded-lg bg-slate-800 p-1">
-            <div className="text-xs text-slate-400">Life</div>
-            <div className="text-xl font-black" data-testid={t("life-count")}>
-              {s.life.length}
-            </div>
-            <Btn small variant="danger" className="w-full" data-testid={t("take-life")} onClick={() => act({ type: "TAKE_LIFE" })}>
-              Damage
-            </Btn>
-          </div>
-          <div className="rounded-lg bg-slate-800 p-1">
-            <div className="text-xs text-slate-400">Deck</div>
-            <div className="text-xl font-black" data-testid={t("deck-count")}>
-              {s.deck.length}
-            </div>
-            <Btn small className="w-full" data-testid={t("deck-open")} onClick={() => setDeckOpen(true)}>
-              Peek
-            </Btn>
-          </div>
-          <div className="rounded-lg bg-slate-800 p-1">
-            <div className="text-xs text-slate-400">Drop</div>
-            <div className="text-xl font-black" data-testid={t("drop-count")}>
-              {s.drop.length}
-            </div>
-            <Btn small className="w-full" data-testid={t("drop-open")} onClick={() => setDropOpen(true)}>
-              View
-            </Btn>
-          </div>
-        </div>
-            <div className="leader-actions flex flex-wrap gap-1">
-              <Btn small variant="primary" data-testid={t("leader-attack")} disabled={!active || !s.turn || (s.goingFirst && s.turn === 1) || s.leader.rested} onClick={() => act({ type: "LEADER_ATTACK" })}>
-                Attack
+          <div className="leader-counts grid grid-cols-3 gap-1 text-center">
+            <div className="rounded-lg bg-slate-800 p-1">
+              <div className="text-xs text-slate-400">Life</div>
+              <div className="text-xl font-black" data-testid={t("life-count")}>
+                {s.life.length}
+              </div>
+              <Btn small variant="danger" className="w-full" data-testid={t("take-life")} onClick={() => act({ type: "TAKE_LIFE" })}>
+                Damage
               </Btn>
-              <Btn
-                small
-                variant="success"
-                data-testid={t("awaken")}
-                disabled={!canAwaken(s)}
-                title={`Awaken requires ${FW_RULES.awakenLifeThreshold} or fewer life`}
-                onClick={() => act({ type: "AWAKEN" })}
-              >
-                Awaken
-              </Btn>
-              <label className="flex min-h-11 cursor-pointer items-center gap-1 rounded-lg border border-slate-700 px-2 text-xs">
-                <input
-                  type="checkbox"
-                  className="h-5 w-5"
-                  data-testid={t("draw-on-attack")}
-                  checked={s.leader.drawOnAttack}
-                  onChange={(e) => act({ type: "SET_DRAW_ON_ATTACK", on: e.target.checked })}
-                />
-                Draw on attack
-              </label>
-              <InspectButton card={leader} awakened={s.leader.awakened} />
             </div>
-      </section>
-      <Hud label={`Combo · ${k(pb.total)} power`} count={s.combo.length}>
-      {/* Combo calculator */}
-      <Zone
-        title="Combo / Battle calc"
-        right={
-          <Btn small variant="ghost" data-testid={t("clear-combo")} disabled={s.combo.length === 0} onClick={() => act({ type: "CLEAR_COMBO" })}>
-            Clear combos
-          </Btn>
-        }
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="min-w-0 max-w-full text-xs text-slate-400">
-            Card in battle{" "}
-            <select
-              className="min-h-11 rounded-lg bg-slate-800 px-2 text-sm"
-              data-testid={t("focus-select")}
-              value={s.focus}
-              onChange={(e) => act({ type: "SET_FOCUS", target: e.target.value })}
+            <div className="rounded-lg bg-slate-800 p-1">
+              <div className="text-xs text-slate-400">Deck</div>
+              <div className="text-xl font-black" data-testid={t("deck-count")}>
+                {s.deck.length}
+              </div>
+              <Btn small className="w-full" data-testid={t("deck-open")} onClick={() => setDeckOpen(true)}>
+                Peek
+              </Btn>
+            </div>
+            <div className="rounded-lg bg-slate-800 p-1">
+              <div className="text-xs text-slate-400">Drop</div>
+              <div className="text-xl font-black" data-testid={t("drop-count")}>
+                {s.drop.length}
+              </div>
+              <Btn small className="w-full" data-testid={t("drop-open")} onClick={() => setDropOpen(true)}>
+                View
+              </Btn>
+            </div>
+          </div>
+          <div className="leader-actions flex flex-wrap gap-1">
+            <Btn small variant="primary" data-testid={t("leader-attack")} disabled={!active || !s.turn || (s.goingFirst && s.turn === 1) || s.leader.rested} onClick={() => act({ type: "LEADER_ATTACK" })}>
+              Attack
+            </Btn>
+            <Btn
+              small
+              variant="success"
+              data-testid={t("awaken")}
+              disabled={!canAwaken(s)}
+              title={`Awaken requires ${FW_RULES.awakenLifeThreshold} or fewer life`}
+              onClick={() => act({ type: "AWAKEN" })}
             >
-              <option value="leader">Leader — {leaderName(s)}</option>
-              {s.battle.map((b) => (
-                <option key={b.uid} value={b.uid}>
-                  {cardOf(s, b.id).name} ({k(cardOf(s, b.id).power)})
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="ml-auto text-right">
-            <div className="text-[10px] uppercase text-slate-400">Total power</div>
-            <div className="text-3xl font-black text-orange-300" data-testid={t("combo-total")} data-value={pb.total}>
-              {pb.total.toLocaleString()}
-            </div>
-            <div className="text-[11px] text-slate-400">
-              {k(pb.base)} base {pb.buff ? `${pb.buff > 0 ? "+" : ""}${k(pb.buff)} buff ` : ""}+ {k(pb.combo)} combo
-            </div>
-          </div>
-        </div>
-        <div className="mt-1 flex flex-wrap gap-1">
-          {[5000, 10000, -5000].map((amt) => (
-            <Btn key={amt} small data-testid={t(`buff-${amt}`)} onClick={() => act({ type: "ADD_BUFF", target: s.focus, amount: amt })}>
-              {amt > 0 ? "+" : "−"}
-              {k(Math.abs(amt))}
+              Awaken
             </Btn>
-          ))}
-          <Btn small variant="ghost" onClick={() => act({ type: "CLEAR_BUFFS" })} data-testid={t("clear-buffs")}>
-            Clear buffs
-          </Btn>
-        </div>
-        {s.combo.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1" data-testid={t("combo-area")}>
-            {s.combo.map((c) => (
-              <CardTile
-                key={c.uid}
-                size="sm"
-                card={cardOf(s, c.id)}
-                testId={t("combo-card")}
-                onClick={() => act({ type: "MOVE", uid: c.uid, from: "combo", to: "hand" })}
-                title="Tap to return to hand"
+            <label className="flex min-h-11 cursor-pointer items-center gap-1 rounded-lg border border-slate-700 px-2 text-xs">
+              <input
+                type="checkbox"
+                className="h-5 w-5"
+                data-testid={t("draw-on-attack")}
+                checked={s.leader.drawOnAttack}
+                onChange={(e) => act({ type: "SET_DRAW_ON_ATTACK", on: e.target.checked })}
               />
-            ))}
+              Draw on attack
+            </label>
+            <InspectButton card={leader} awakened={s.leader.awakened} />
           </div>
-        )}
-      </Zone>
-      </Hud>
-
-
+        </section>
+        <Hud label={`Combo · ${k(pb.total)} power`} count={s.combo.length}>
+          {/* Combo calculator */}
+          <Zone
+            title="Combo / Battle calc"
+            right={
+              <Btn small variant="ghost" data-testid={t("clear-combo")} disabled={s.combo.length === 0} onClick={() => act({ type: "CLEAR_COMBO" })}>
+                Clear combos
+              </Btn>
+            }
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="min-w-0 flex-1 text-xs text-slate-400">
+                Card in battle{" "}
+                <select
+                  className="block min-h-11 w-full rounded-lg bg-slate-800 px-2 text-sm"
+                  data-testid={t("focus-select")}
+                  value={s.focus}
+                  onChange={(e) => act({ type: "SET_FOCUS", target: e.target.value })}
+                >
+                  <option value="leader">Leader — {leaderName(s)}</option>
+                  {s.battle.map((b) => (
+                    <option key={b.uid} value={b.uid}>
+                      {cardOf(s, b.id).name} ({k(cardOf(s, b.id).power)})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="ml-auto text-right">
+                <div className="text-[10px] uppercase text-slate-400">Total power</div>
+                <div className="text-3xl font-black text-orange-300" data-testid={t("combo-total")} data-value={pb.total}>
+                  {pb.total.toLocaleString()}
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  {k(pb.base)} base {pb.buff ? `${pb.buff > 0 ? "+" : ""}${k(pb.buff)} buff ` : ""}+ {k(pb.combo)} combo
+                </div>
+              </div>
+            </div>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {[5000, 10000, -5000].map((amt) => (
+                <Btn key={amt} small data-testid={t(`buff-${amt}`)} onClick={() => act({ type: "ADD_BUFF", target: s.focus, amount: amt })}>
+                  {amt > 0 ? "+" : "−"}
+                  {k(Math.abs(amt))}
+                </Btn>
+              ))}
+              <Btn small variant="ghost" onClick={() => act({ type: "CLEAR_BUFFS" })} data-testid={t("clear-buffs")}>
+                Clear buffs
+              </Btn>
+            </div>
+            {s.combo.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1" data-testid={t("combo-area")}>
+                {s.combo.map((c) => (
+                  <CardTile
+                    key={c.uid}
+                    size="sm"
+                    card={cardOf(s, c.id)}
+                    testId={t("combo-card")}
+                    onClick={() => act({ type: "MOVE", uid: c.uid, from: "combo", to: "hand" })}
+                    title="Tap to return to hand"
+                  />
+                ))}
+              </div>
+            )}
+          </Zone>
+        </Hud>
+      </div>
 
       {/* Battle area */}
       <Zone testId={t("battle-area")} title={`Battle area (${s.battle.length})`}>
@@ -251,20 +251,20 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
         )}
         {battleCard && (
           <Sheet card={cardOf(s, battleCard.id)} close={() => setSelBattle(null)}>
-          <div className="mt-2 flex flex-wrap gap-1 rounded-lg bg-slate-800 p-2" data-testid={t("battle-actions")}>
-            <span className="w-full text-xs">
-              <b>{cardOf(s, battleCard.id).name}</b> — {cardOf(s, battleCard.id).effect}
-            </span>
-            <Btn small variant="primary" data-testid={t("battle-rest")} onClick={() => act({ type: "TOGGLE_BATTLE_REST", uid: battleCard.uid })}>
-              {battleCard.rested ? "Untap" : "Attack / Rest"}
-            </Btn>
-            <Btn small onClick={() => act({ type: "SET_FOCUS", target: battleCard.uid })}>Calc power</Btn>
-            <Btn small onClick={() => act({ type: "ADD_BUFF", target: battleCard.uid, amount: 5000 })}>+5K</Btn>
-            <Btn small variant="danger" data-testid={t("battle-ko")} onClick={() => act({ type: "MOVE", uid: battleCard.uid, from: "battle", to: "drop" }, "battle")}>
-              KO → Drop
-            </Btn>
-            <Btn small onClick={() => act({ type: "MOVE", uid: battleCard.uid, from: "battle", to: "hand" }, "battle")}>To hand</Btn>
-          </div>
+            <div className="mt-2 flex flex-wrap gap-1 rounded-lg bg-slate-800 p-2" data-testid={t("battle-actions")}>
+              <span className="w-full text-xs">
+                <b data-card-name>{cardOf(s, battleCard.id).name}</b> — {cardOf(s, battleCard.id).effect}
+              </span>
+              <Btn small variant="primary" data-testid={t("battle-rest")} onClick={() => act({ type: "TOGGLE_BATTLE_REST", uid: battleCard.uid })}>
+                {battleCard.rested ? "Untap" : "Attack / Rest"}
+              </Btn>
+              <Btn small onClick={() => act({ type: "SET_FOCUS", target: battleCard.uid })}>Calc power</Btn>
+              <Btn small onClick={() => act({ type: "ADD_BUFF", target: battleCard.uid, amount: 5000 })}>+5K</Btn>
+              <Btn small variant="danger" data-testid={t("battle-ko")} onClick={() => act({ type: "MOVE", uid: battleCard.uid, from: "battle", to: "drop" }, "battle")}>
+                KO → Drop
+              </Btn>
+              <Btn small onClick={() => act({ type: "MOVE", uid: battleCard.uid, from: "battle", to: "hand" }, "battle")}>To hand</Btn>
+            </div>
           </Sheet>
         )}
       </Zone>
@@ -326,12 +326,12 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
         {handCard && (
           <Sheet card={cardOf(s, handCard.id)} close={() => setSelHand(null)}>
             <HandActions
-            s={s}
-            active={active}
-            uid={handCard.uid}
-            idPrefix={idPrefix}
-            onAction={(a) => act(a, "hand")}
-          />
+              s={s}
+              active={active}
+              uid={handCard.uid}
+              idPrefix={idPrefix}
+              onAction={(a) => act(a, "hand")}
+            />
           </Sheet>
         )}
         {!handCard && s.hand.length > 0 && <p className="mt-1 text-xs text-slate-500">Tap a card for actions (play, charge, combo…).</p>}
@@ -368,8 +368,7 @@ function HandActions({ s, active, uid, idPrefix, onAction }: { s: FWPlayerState;
       <div className="mb-1 text-xs">
         <b data-card-name>
           {c.number} {c.name}
-        </b>{" "}
-        · {c.type} · cost {c.cost}
+        </b><span className="hidden md:inline"> · </span>{c.type} · cost {c.cost}
         {c.type !== "EXTRA" && ` · ${k(c.power)}`}
         {c.comboPower > 0 && ` · combo +${k(c.comboPower)}`}
         <div className="text-slate-300">{c.effect}</div>

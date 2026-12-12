@@ -90,6 +90,10 @@ export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = tru
   const validCounters = counterSel.filter((uid) => s.hand.some((c) => c.uid === uid));
   const counterOptions = s.hand.filter((c) => counterValue(cardOf(s, c.id)) > 0);
 
+  const toggleCounter = (uid: string) => {
+    setCounterSel(validCounters.includes(uid) ? validCounters.filter(u => u !== uid) : [...validCounters, uid]);
+  };
+
   const act = (a: OPAction, clear: "hand" | null = null) => {
     dispatch(a);
     if (clear === "hand") setSelHand(null);
@@ -131,8 +135,9 @@ export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = tru
         </div>
       )}
 
-      {/* Leader / life / deck / trash */}
-      <section className="leader-zone">
+      <div className="board-summary">
+        {/* Leader / life / deck / trash */}
+        <section className="leader-zone">
           <CardTile
             card={leader}
             rested={s.leader.rested}
@@ -154,162 +159,154 @@ export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = tru
             </div>
             <p className="line-clamp-2 text-xs text-slate-300">{leader.effect}</p>
           </div>
-        <div className="leader-counts grid grid-cols-3 gap-1 text-center">
-          <div className="rounded-lg bg-slate-800 p-1">
-            <div className="text-xs text-slate-400">Life</div>
-            <div className="text-xl font-black" data-testid={t("life-count")}>
-              {s.life.length}
-            </div>
-            <Btn small variant="danger" className="w-full" data-testid={t("take-life")} onClick={() => act({ type: "TAKE_LIFE", checkTrigger })}>
-              Damage
-            </Btn>
+          <div className="leader-counts grid grid-cols-3 gap-1 text-center">
+            <div className="rounded-lg bg-slate-800 p-1">
+              <div className="text-xs text-slate-400">Life</div>
+              <div className="text-xl font-black" data-testid={t("life-count")}>
+                {s.life.length}
+              </div>
+              <Btn small variant="danger" className="w-full" data-testid={t("take-life")} onClick={() => act({ type: "TAKE_LIFE", checkTrigger })}>
+                Damage
+              </Btn>
 
-          </div>
-          <div className="rounded-lg bg-slate-800 p-1">
-            <div className="text-xs text-slate-400">Deck</div>
-            <div className="text-xl font-black" data-testid={t("deck-count")}>
-              {s.deck.length}
             </div>
-            <Btn small className="w-full" data-testid={t("deck-open")} onClick={() => setDeckOpen(true)}>
-              Peek
-            </Btn>
-          </div>
-          <div className="rounded-lg bg-slate-800 p-1">
-            <div className="text-xs text-slate-400">Trash</div>
-            <div className="text-xl font-black" data-testid={t("trash-count")}>
-              {s.trash.length}
+            <div className="rounded-lg bg-slate-800 p-1">
+              <div className="text-xs text-slate-400">Deck</div>
+              <div className="text-xl font-black" data-testid={t("deck-count")}>
+                {s.deck.length}
+              </div>
+              <Btn small className="w-full" data-testid={t("deck-open")} onClick={() => setDeckOpen(true)}>
+                Peek
+              </Btn>
             </div>
-            <Btn small className="w-full" data-testid={t("trash-open")} onClick={() => setTrashOpen(true)}>
-              View
-            </Btn>
+            <div className="rounded-lg bg-slate-800 p-1">
+              <div className="text-xs text-slate-400">Trash</div>
+              <div className="text-xl font-black" data-testid={t("trash-count")}>
+                {s.trash.length}
+              </div>
+              <Btn small className="w-full" data-testid={t("trash-open")} onClick={() => setTrashOpen(true)}>
+                View
+              </Btn>
+            </div>
           </div>
-        </div>
-            <div className="leader-actions flex flex-wrap gap-1">
-              <Btn
-                small
-                variant="primary"
-                data-testid={t("leader-attack")}
-                disabled={!!attackBlockReason(s, "leader")}
-                title={attackBlockReason(s, "leader") ?? "Rest the leader to attack"}
-                onClick={() => act({ type: "DECLARE_ATTACK", attacker: "leader" })}
-              >
-                Attack
-              </Btn>
-              <Btn small data-testid={t("leader-don")} disabled={s.donActive < 1 || !s.myTurn} onClick={() => act({ type: "ATTACH_DON", target: "leader" })}>
-                +DON!!
-              </Btn>
+          <div className="leader-actions flex flex-wrap gap-1">
+            <Btn
+              small
+              variant="primary"
+              data-testid={t("leader-attack")}
+              disabled={!!attackBlockReason(s, "leader")}
+              title={attackBlockReason(s, "leader") ?? "Rest the leader to attack"}
+              onClick={() => act({ type: "DECLARE_ATTACK", attacker: "leader" })}
+            >
+              Attack
+            </Btn>
+            <Btn small data-testid={t("leader-don")} disabled={s.donActive < 1 || !s.myTurn} onClick={() => act({ type: "ATTACH_DON", target: "leader" })}>
+              +DON!!
+            </Btn>
             <label className="flex min-h-11 cursor-pointer items-center justify-center gap-1 text-[11px] text-slate-300">
               <input type="checkbox" className="h-5 w-5" checked={checkTrigger} data-testid={t("trigger-check")} onChange={(e) => setCheckTrigger(e.target.checked)} />
               Triggers
             </label>
-              <InspectButton card={leader} />
-            </div>
-        {isFirstPlayerTurnOne(s) && (
-          <p className="mt-1 rounded bg-amber-900/60 px-2 py-1 text-xs text-amber-200" data-testid={t("attack-warning")}>
-            Going first: no attacks on your first turn.
-          </p>
-        )}
-      </section>
-      <Hud label={`Battle · ${k(targetPowOwn.total)} power · +${k(cTotal)} counter`} count={validCounters.length}>
-      {/* Combat / counter calculator */}
-      <Zone
-        title="Battle & counter calc"
-        testId={t("battle-calc")}
-        right={
-          <div className="flex rounded-lg border border-slate-700" role="group" aria-label="Calculator mode">
-            {(["attack", "defend"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                data-testid={t(`calc-mode-${m}`)}
-                aria-pressed={mode === m}
-                onClick={() => setMode(m)}
-                className={`min-h-11 px-3 text-xs font-bold ${mode === m ? "bg-sky-600 text-white" : "text-slate-300"}`}
-              >
-                {m === "attack" ? "I attack" : "I defend"}
-              </button>
-            ))}
+            <InspectButton card={leader} />
           </div>
-        }
-      >
-        {mode === "attack" ? (
-          <div className="flex flex-wrap items-end gap-2">
-            <div>
-              <div className="text-[10px] uppercase text-slate-400">Attacker (selected)</div>
-              <div className="text-2xl font-black text-sky-300" data-testid={t("attack-power")} data-value={targetPowOwn.total}>
-                {targetPowOwn.total.toLocaleString()}
+          {isFirstPlayerTurnOne(s) && (
+            <p className="mt-1 rounded bg-amber-900/60 px-2 py-1 text-xs text-amber-200" data-testid={t("attack-warning")}>
+              Going first: no attacks on your first turn.
+            </p>
+          )}
+        </section>
+        <Hud label={`Battle · ${k(targetPowOwn.total)} power · +${k(cTotal)} counter`} count={validCounters.length}>
+          {/* Combat / counter calculator */}
+          <Zone
+            title="Battle & counter calc"
+            testId={t("battle-calc")}
+            right={
+              <div className="flex rounded-lg border border-slate-700" role="group" aria-label="Calculator mode">
+                {(["attack", "defend"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    data-testid={t(`calc-mode-${m}`)}
+                    aria-pressed={mode === m}
+                    onClick={() => setMode(m)}
+                    className={`min-h-11 px-3 text-xs font-bold ${mode === m ? "bg-sky-600 text-white" : "text-slate-300"}`}
+                  >
+                    {m === "attack" ? "I attack" : "I defend"}
+                  </button>
+                ))}
               </div>
-            </div>
-            <div className="text-slate-500">vs</div>
-            <div>
-              <div className="text-[10px] uppercase text-slate-400">Opponent defender</div>
-              <Stepper value={oppPower} onChange={setOppPower} testId={t("opp-power")} label="Opponent power" />
-            </div>
-            <Result success={attackResult.success} testId={t("battle-result")} text={attackResult.success ? "Attack succeeds" : `Fails — need +${k(oppPower - targetPowOwn.total)}`} />
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-end gap-2">
-              <div>
-                <div className="text-[10px] uppercase text-slate-400">Incoming attack</div>
-                <Stepper value={incoming} onChange={setIncoming} testId={t("incoming-power")} label="Incoming attack power" />
+            }
+          >
+            {mode === "attack" ? (
+              <div className="flex flex-wrap items-end gap-2">
+                <div>
+                  <div className="text-[10px] uppercase text-slate-400">Attacker (selected)</div>
+                  <div className="text-2xl font-black text-sky-300" data-testid={t("attack-power")} data-value={targetPowOwn.total}>
+                    {targetPowOwn.total.toLocaleString()}
+                  </div>
+                </div>
+                <div className="text-slate-500">vs</div>
+                <div>
+                  <div className="text-[10px] uppercase text-slate-400">Opponent defender</div>
+                  <Stepper value={oppPower} onChange={setOppPower} testId={t("opp-power")} label="Opponent power" />
+                </div>
+                <Result success={attackResult.success} testId={t("battle-result")} text={attackResult.success ? "Attack succeeds" : `Fails — need +${k(oppPower - targetPowOwn.total)}`} />
               </div>
-              <div>
-                <div className="text-[10px] uppercase text-slate-400">Defender (selected, no DON!!)</div>
-                <div className="text-2xl font-black tabular-nums" data-testid={t("defense-power")} data-value={targetPowDef.total + cTotal}>
-                  {k(targetPowDef.total)} + <span data-testid={t("counter-total")} data-value={cTotal}>{k(cTotal)}</span> = {(targetPowDef.total + cTotal).toLocaleString()}
+            ) : (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-end gap-2">
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Incoming attack</div>
+                    <Stepper value={incoming} onChange={setIncoming} testId={t("incoming-power")} label="Incoming attack power" />
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Defender (selected, no DON!!)</div>
+                    <div className="text-2xl font-black tabular-nums" data-testid={t("defense-power")} data-value={targetPowDef.total + cTotal}>
+                      {k(targetPowDef.total)} + <span data-testid={t("counter-total")} data-value={cTotal}>{k(cTotal)}</span> = {(targetPowDef.total + cTotal).toLocaleString()}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1" data-testid={t("counter-options")}>
+                  {counterOptions.length === 0 && <span className="text-xs text-slate-500">No counter cards in hand.</span>}
+                  {counterOptions.map((c) => {
+                    const d = cardOf(s, c.id);
+                    const on = validCounters.includes(c.uid);
+                    return (
+                      <CardTile key={c.uid} size="counter" card={d} testId={t("counter-option")} selected={on}
+                        onClick={() => toggleCounter(c.uid)} />
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Result
+                    success={defendResult.success}
+                    testId={t("battle-result")}
+                    text={defendResult.success ? `Attack hits — need +${k(defendResult.needed)} more` : "Attack is stopped"}
+                  />
+                  {eventCost > 0 && (
+                    <label className="flex min-h-11 items-center gap-1 text-xs">
+                      <input type="checkbox" className="h-5 w-5" checked={payEvents} onChange={(e) => setPayEvents(e.target.checked)} />
+                      Pay event cost ({eventCost} DON!!)
+                    </label>
+                  )}
+                  <Btn
+                    small
+                    variant="danger"
+                    data-testid={t("use-counters")}
+                    disabled={validCounters.length === 0}
+                    onClick={() => {
+                      act({ type: "USE_COUNTERS", uids: validCounters, payEvents });
+                      setCounterSel([]);
+                    }}
+                  >
+                    Use counters → trash
+                  </Btn>
                 </div>
               </div>
-            </div>
-            <div className="flex flex-wrap gap-1" data-testid={t("counter-options")}>
-              {counterOptions.length === 0 && <span className="text-xs text-slate-500">No counter cards in hand.</span>}
-              {counterOptions.map((c) => {
-                const d = cardOf(s, c.id);
-                const on = validCounters.includes(c.uid);
-                return (
-                  <button
-                    key={c.uid}
-                    type="button"
-                    data-testid={t("counter-option")}
-                    aria-pressed={on}
-                    onClick={() => setCounterSel(on ? validCounters.filter((u) => u !== c.uid) : [...validCounters, c.uid])}
-                    className={`min-h-11 rounded-lg border px-2 text-left text-xs ${on ? "border-sky-400 bg-sky-800 text-white" : "border-slate-700 bg-slate-800 text-slate-300"}`}
-                  >
-                    <b>+{k(counterValue(d))}</b> {d.name}
-                    {d.type === "EVENT" ? ` (event, ${d.cost} DON!!)` : ""}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Result
-                success={defendResult.success}
-                testId={t("battle-result")}
-                text={defendResult.success ? `Attack hits — need +${k(defendResult.needed)} more` : "Attack is stopped"}
-              />
-              {eventCost > 0 && (
-                <label className="flex min-h-11 items-center gap-1 text-xs">
-                  <input type="checkbox" className="h-5 w-5" checked={payEvents} onChange={(e) => setPayEvents(e.target.checked)} />
-                  Pay event cost ({eventCost} DON!!)
-                </label>
-              )}
-              <Btn
-                small
-                variant="danger"
-                data-testid={t("use-counters")}
-                disabled={validCounters.length === 0}
-                onClick={() => {
-                  act({ type: "USE_COUNTERS", uids: validCounters, payEvents });
-                  setCounterSel([]);
-                }}
-              >
-                Use counters → trash
-              </Btn>
-            </div>
-          </div>
-        )}
-      </Zone>
-      </Hud>
+            )}
+          </Zone>
+        </Hud>
+      </div>
 
       {/* Character area + stage */}
       <Zone title={`Characters (${s.characters.length}/${OP_RULES.maxCharacters})`} testId={t("character-area")}>
@@ -356,45 +353,43 @@ export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = tru
 
         <Sheet visible={targetOpen && target === selTarget} close={() => setTargetOpen(false)}
           card={target === "leader" ? leader : cardOf(s, s.characters.find(c => c.uid === target)!.id)}>
-        <div className="mt-2 rounded-lg bg-slate-800 p-2" data-testid={t("target-actions")}>
-          <div className="mb-1 text-xs">
-            <b>{target === "leader" ? `Leader · ${leader.name}` : targetPowOwn.name}</b> · {k(targetPowOwn.base)} base
-            {targetPowOwn.don ? ` + ${targetPowOwn.don} DON!!` : ""}
-            {targetPowOwn.buff ? ` ${targetPowOwn.buff > 0 ? "+" : "−"} ${k(Math.abs(targetPowOwn.buff))} buff` : ""} ={" "}
-            <b className="text-sky-300">{k(targetPowOwn.total)}</b> on your turn
+          <div className="mt-2 rounded-lg bg-slate-800 p-2" data-testid={t("target-actions")}>
+            <div className="mb-1 text-xs">
+              <b data-card-name>{target === "leader" ? `Leader · ${leader.name}` : targetPowOwn.name}</b> · {k(targetPowOwn.base)} base
+              {targetPowOwn.don ? ` + ${targetPowOwn.don} DON!!` : ""}
+              {targetPowOwn.buff ? ` ${targetPowOwn.buff > 0 ? "+" : "−"} ${k(Math.abs(targetPowOwn.buff))} buff` : ""} ={" "}
+              <b className="text-sky-300">{k(targetPowOwn.total)}</b> on your turn
+            </div>
+            <div className="flex flex-wrap gap-1">
+              <Btn small variant="primary" data-testid={t("attack")} disabled={!!attackWhy} title={attackWhy ?? "Rest to attack"} onClick={() => act({ type: "DECLARE_ATTACK", attacker: target })}>
+                Attack
+              </Btn>
+              <Btn small variant="success" data-testid={t("don-attach")} disabled={s.donActive < 1 || !s.myTurn} onClick={() => act({ type: "ATTACH_DON", target })}>
+                +1 DON!!
+              </Btn>
+              <Btn small data-testid={t("toggle-rest")} onClick={() => act({ type: "TOGGLE_REST", target })}>
+                {targetRested ? "Untap" : "Rest"}
+              </Btn>
+              <Btn small data-testid={t("buff-1000")} onClick={() => act({ type: "ADD_BUFF", target, amount: 1000 })}>
+                +1K
+              </Btn>
+              <Btn small data-testid={t("buff--1000")} onClick={() => act({ type: "ADD_BUFF", target, amount: -1000 })}>
+                −1K
+              </Btn>
+              {target !== "leader" && (
+                <>
+                  <Btn small variant="danger" data-testid={t("character-ko")} onClick={() => act({ type: "MOVE", uid: target, from: "characters", to: "trash" })}>
+                    K.O. → Trash
+                  </Btn>
+                  <Btn small onClick={() => act({ type: "MOVE", uid: target, from: "characters", to: "hand" })}>To hand</Btn>
+                  <Btn small onClick={() => act({ type: "MOVE", uid: target, from: "characters", to: "deck", position: "bottom" })}>Deck bottom</Btn>
+                </>
+              )}
+            </div>
+            {attackWhy && s.turn > 0 && !targetRested && <p className="mt-1 text-[11px] text-amber-300">{attackWhy}</p>}
           </div>
-          <div className="flex flex-wrap gap-1">
-            <Btn small variant="primary" data-testid={t("attack")} disabled={!!attackWhy} title={attackWhy ?? "Rest to attack"} onClick={() => act({ type: "DECLARE_ATTACK", attacker: target })}>
-              Attack
-            </Btn>
-            <Btn small variant="success" data-testid={t("don-attach")} disabled={s.donActive < 1 || !s.myTurn} onClick={() => act({ type: "ATTACH_DON", target })}>
-              +1 DON!!
-            </Btn>
-            <Btn small data-testid={t("toggle-rest")} onClick={() => act({ type: "TOGGLE_REST", target })}>
-              {targetRested ? "Untap" : "Rest"}
-            </Btn>
-            <Btn small data-testid={t("buff-1000")} onClick={() => act({ type: "ADD_BUFF", target, amount: 1000 })}>
-              +1K
-            </Btn>
-            <Btn small data-testid={t("buff--1000")} onClick={() => act({ type: "ADD_BUFF", target, amount: -1000 })}>
-              −1K
-            </Btn>
-            {target !== "leader" && (
-              <>
-                <Btn small variant="danger" data-testid={t("character-ko")} onClick={() => act({ type: "MOVE", uid: target, from: "characters", to: "trash" })}>
-                  K.O. → Trash
-                </Btn>
-                <Btn small onClick={() => act({ type: "MOVE", uid: target, from: "characters", to: "hand" })}>To hand</Btn>
-                <Btn small onClick={() => act({ type: "MOVE", uid: target, from: "characters", to: "deck", position: "bottom" })}>Deck bottom</Btn>
-              </>
-            )}
-          </div>
-          {attackWhy && s.turn > 0 && !targetRested && <p className="mt-1 text-[11px] text-amber-300">{attackWhy}</p>}
-        </div>
         </Sheet>
       </Zone>
-
-
 
       {/* DON!! cost area */}
       <Zone
@@ -449,9 +444,23 @@ export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = tru
             <CardTile key={c.uid} card={cardOf(s, c.id)} selected={selHand === c.uid} testId={t("hand-card")} onClick={() => { setTargetOpen(false); setSelHand(selHand === c.uid ? null : c.uid); }} />
           ))}
         </div>
-        {handCard && <Sheet card={cardOf(s, handCard.id)} close={() => setSelHand(null)}>
-            <HandActions key={handCard.uid} s={s} uid={handCard.uid} idPrefix={idPrefix} onAction={(a) => act(a, "hand")} />
-          </Sheet>}
+        {handCard && (
+          <Sheet card={cardOf(s, handCard.id)} close={() => setSelHand(null)}>
+            <HandActions
+              key={handCard.uid}
+              s={s}
+              uid={handCard.uid}
+              idPrefix={idPrefix}
+              onAction={(a) => act(a, "hand")}
+              counterSelected={validCounters.includes(handCard.uid)}
+              onCounter={() => {
+                setMode("defend");
+                toggleCounter(handCard.uid);
+                setSelHand(null);
+              }}
+            />
+          </Sheet>
+        )}
         {!handCard && s.hand.length > 0 && <p className="mt-1 text-xs text-slate-500">Tap a card for actions (play, discard, deck…).</p>}
       </Zone>
 
@@ -489,7 +498,14 @@ function Result({ success, text, testId }: { success: boolean; text: string; tes
   );
 }
 
-function HandActions({ s, uid, idPrefix, onAction }: { s: OPPlayerState; uid: string; idPrefix: string; onAction: (a: OPAction) => void }) {
+function HandActions({ s, uid, idPrefix, onAction, counterSelected, onCounter }: {
+  s: OPPlayerState;
+  uid: string;
+  idPrefix: string;
+  onAction: (a: OPAction) => void;
+  counterSelected: boolean;
+  onCounter: () => void;
+}) {
   const t = (id: string) => `${idPrefix}${id}`;
   const c = cardOf(s, s.hand.find((x) => x.uid === uid)!.id);
   const full = c.type === "CHARACTER" && s.characters.length >= OP_RULES.maxCharacters;
@@ -502,8 +518,7 @@ function HandActions({ s, uid, idPrefix, onAction }: { s: OPPlayerState; uid: st
       <div className="mb-1 text-xs">
         <b data-card-name>
           {c.number} {c.name}
-        </b>{" "}
-        · {c.type} · {c.colors.join("/") || "—"} · cost {c.cost}
+        </b><span className="hidden md:inline"> · </span>{c.type} · {c.colors.join("/") || "—"} · cost {c.cost}
         {c.type === "CHARACTER" && ` · ${k(c.power)}${c.counter ? ` · counter +${k(c.counter)}` : ""}`}
         {c.eventCounter ? ` · counter +${k(c.eventCounter)}` : ""}
         <div className="text-slate-300">{c.effect}</div>
@@ -538,6 +553,11 @@ function HandActions({ s, uid, idPrefix, onAction }: { s: OPPlayerState; uid: st
         <Btn small onClick={() => onAction({ type: "MOVE", uid, from: "hand", to: "deck", position: "top" })}>Deck top</Btn>
         <Btn small onClick={() => onAction({ type: "MOVE", uid, from: "hand", to: "deck", position: "bottom" })}>Deck bottom</Btn>
         <Btn small onClick={() => onAction({ type: "MOVE", uid, from: "hand", to: "life", position: "top" })}>To life</Btn>
+        {counterValue(c) > 0 && (
+          <Btn small variant="ghost" className="col-span-full" data-testid={t("select-counter")} onClick={onCounter}>
+            {counterSelected ? "Remove counter" : "Counter"} +{k(counterValue(c))}
+          </Btn>
+        )}
       </div>
     </div>
   );

@@ -111,13 +111,14 @@ test("same-deck counter selections stay with their seat and hidden defender trig
   page.setDefaultTimeout(5000);
   const id = (name) => page.getByTestId(name);
   await page.goto("/one-piece/decks/");
-  // Ten identical trigger characters guarantee a full opening hand and life.
-  await id("deck-import-textarea").fill("Leader: OP01-001\n10xOP01-017");
+  // Ten copies of Carrot (catalog trigger and +1000 counter) guarantee a full opening hand and life.
+  await id("deck-import-textarea").fill("Leader: OP01-001\n10xOP01-009");
   await id("deck-import-button").click();
   await id("deck-import-result").waitFor();
   await page.goto("/one-piece/versus/");
   await id("deck-select-p2").selectOption(await id("deck-select-p1").inputValue());
   await id("next-turn").click();
+  await id("match-toggle").click();
   for (const option of await id("match-counter-option").all()) await option.click();
   assert.equal(await id("match-counter-total").getAttribute("data-value"), "5000");
   await id("next-turn").click();

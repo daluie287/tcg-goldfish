@@ -5,7 +5,9 @@ import { Btn } from "./ui";
 
 export function Hud({ label, count, children }: { label: string; count: number; children: ReactNode }) {
   const [toggle, setToggle] = useState<{ count: number; open: boolean }>();
-  const open = toggle?.count === count ? toggle.open : count > 0;
+  // A new selection opens the HUD even after a previous selection was dismissed.
+  if (toggle && toggle.count !== count) setToggle(undefined);
+  const open = toggle?.open ?? count > 0;
   return (
     <div className="hud min-w-0">
       <button type="button" data-testid="hud-toggle" aria-expanded={open} onClick={() => setToggle({ count, open: !open })}
@@ -24,16 +26,18 @@ export function Sheet({ card, close, children, visible = true }: {
   visible?: boolean;
 }) {
   return (
-    <div className={visible ? "action-sheet" : "hidden md:block"} data-testid="action-sheet">
-      <div className="flex items-center gap-2 md:hidden">
-        <CardTile card={card} size="thumb" />
-        <div className="min-w-0 flex-1">
-          <strong data-card-name className="block truncate text-sm">{card.name}</strong>
-          <span className="text-xs text-slate-400">{card.number}</span>
+    <div className={visible ? "action-sheet" : "hidden md:block"} data-testid={visible ? "action-sheet" : undefined}>
+      {visible && (
+        <div className="flex items-center gap-2 md:hidden">
+          <CardTile card={card} size="thumb" />
+          <div className="min-w-0 flex-1">
+            <strong data-card-name className="block truncate text-sm">{card.name}</strong>
+            <span className="text-xs text-slate-400">{card.number}</span>
+          </div>
+          <InspectButton card={card} />
+          <Btn small aria-label="Close actions" onClick={close}>✕</Btn>
         </div>
-        <InspectButton card={card} />
-        <Btn small aria-label="Close actions" onClick={close}>✕</Btn>
-      </div>
+      )}
       {children}
     </div>
   );

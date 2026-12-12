@@ -1,3 +1,4 @@
+import { withCatalogArt } from "@/core/card-art";
 import { FW_CARD_INDEX } from "./cards";
 import { fwCatalogCard } from "./catalog";
 import type { FWCard, FWDeck } from "./types";
@@ -32,7 +33,7 @@ export function placeholderLeader(number: string, name?: string): FWCard {
  */
 export function lookupCard(deck: Pick<FWDeck, "customCards"> | undefined, number: string): FWCard | undefined {
   const custom = deck?.customCards;
-  if (custom && Object.hasOwn(custom, number)) return custom[number];
+  if (custom && Object.hasOwn(custom, number)) return withCatalogArt(custom[number], fwCatalogCard);
   return fwCatalogCard(number) ?? (Object.hasOwn(FW_CARD_INDEX, number) ? FW_CARD_INDEX[number] : undefined);
 }
 

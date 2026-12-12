@@ -45,7 +45,7 @@ function face(card: Card, back: boolean) {
 
 function Art({ card }: { card: Card }) {
   const src = useArtSrc(card.image);
-  const [a, b] = card.colors ?? [card.color ?? "Multi"];
+  const [a = "Multi", b] = card.colors ?? [card.color ?? "Multi"];
   if (!src) return (
     <span className="absolute inset-0 flex items-center justify-center px-1 font-bold text-white"
       style={{ background: `linear-gradient(145deg,${colors[a]},${colors[b] ?? "#111827"})` }}>
@@ -65,7 +65,7 @@ function Inspect({ card, awakened, close }: { card: Card; awakened: boolean; clo
   return (
     <Modal open onClose={close} title={c.name} testId="card-inspect">
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="relative mx-auto aspect-[63/88] w-full max-w-[min(48dvh,340px)] overflow-hidden rounded-xl shadow-xl">
+        <div className="relative mx-auto aspect-[63/88] w-full max-w-[min(38dvh,340px)] overflow-hidden rounded-xl shadow-xl">
           <Art card={c} />
         </div>
         <div className="space-y-2 text-sm">
@@ -106,7 +106,7 @@ interface TileProps {
   don?: number;
   onClick?: () => void;
   testId?: string;
-  size?: "thumb" | "sm" | "md";
+  size?: "counter" | "thumb" | "sm" | "md";
   title?: string;
 }
 
@@ -118,11 +118,12 @@ export function CardTile({ card, awakened = false, rested, selected, buff = 0, p
   const c = face(card, awakened);
   const bonus = c.comboPower ?? c.eventCounter ?? c.counter;
   const shownPower = power ?? c.power + buff;
-  const dims = { thumb: "w-11", sm: "w-16", md: "w-[76px] md:w-[88px]" };
+  const dims = { counter: "w-[52px]", thumb: "w-11", sm: "w-16", md: "w-[76px] md:w-[88px]" };
   return <>
     <button type="button" data-testid={testId} data-rested={!!rested} data-type={c.type}
       title={title ?? `${c.number} ${c.name}\n${c.effect}${c.trigger ? `\n[Trigger] ${c.trigger}` : ""}`}
-      aria-label={c.name}
+      aria-pressed={selected}
+      aria-label={size === "counter" ? `${c.name}, +${bonus} counter` : c.name}
       onPointerDown={() => {
         held.current = false;
         timer.current = window.setTimeout(() => { held.current = true; setOpen(true); }, 480);
@@ -136,7 +137,12 @@ export function CardTile({ card, awakened = false, rested, selected, buff = 0, p
       }}
       className={`card-tile relative aspect-[63/88] shrink-0 self-start overflow-hidden rounded-lg bg-slate-800 text-[11px] font-black text-white shadow-md ring-1 ring-white/20 ${dims[size]} ${rested ? "rotate-6 opacity-65 grayscale-[40%]" : ""} ${selected ? "outline-2 outline-offset-1 outline-sky-300" : ""}`}>
       <Art card={c} />
-      {size !== "thumb" && <>
+      {size === "counter" ? (
+        <>
+          {c.type === "EVENT" && <span className="absolute inset-x-0 top-0 bg-sky-950/90 text-sky-100">{c.cost} DON!!</span>}
+          <span className="absolute inset-x-0 bottom-0 bg-slate-950/90 text-amber-200">+{k(bonus ?? 0)}</span>
+        </>
+      ) : size !== "thumb" && <>
         <span className="absolute left-0.5 top-0.5 grid size-5 place-items-center rounded-full bg-slate-950/85 ring-1 ring-white/50">{c.type === "LEADER" ? "L" : c.cost}</span>
         {!!bonus && <span className="absolute right-0.5 top-0.5 rounded bg-slate-950/85 px-1 text-amber-200">+{k(bonus)}</span>}
         <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-linear-to-t from-black via-black/85 to-transparent px-1 pb-0.5 pt-2">

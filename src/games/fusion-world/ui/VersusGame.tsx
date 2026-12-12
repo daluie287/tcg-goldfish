@@ -1,4 +1,6 @@
 "use client";
+import { restoreArt } from "@/core/card-art";
+import { fwCatalogCard } from "../catalog";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { canUndo, createHistory, pushHistory, resetHistory, undo, type History } from "@/core/history";
@@ -26,7 +28,13 @@ export function VersusGame() {
   const [first, setFirst] = useState<PlayerId>(boot?.first ?? "P1");
   const deckOf = useCallback((p: PlayerId, ids = deckIds): FWDeck => decks.byId(ids[p]) ?? decks.active, [decks, deckIds]);
   const [history, setHistory] = useState<History<FWMatchState>>(() =>
-    createHistory(boot?.state ?? createMatch({ P1: deckOf("P1"), P2: deckOf("P2") }, { first, seed: randomSeed() }), FW_RULES.historyLimit),
+    createHistory(boot ? {
+      ...boot.state,
+      players: {
+        P1: restoreArt(boot.state.players.P1, fwCatalogCard),
+        P2: restoreArt(boot.state.players.P2, fwCatalogCard),
+      },
+    } : createMatch({ P1: deckOf("P1"), P2: deckOf("P2") }, { first, seed: randomSeed() }), FW_RULES.historyLimit),
   );
   const [view, setView] = useState<PlayerId>(boot?.state.active ?? first);
   const [game, setGame] = useState(0);

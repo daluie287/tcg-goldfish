@@ -36,6 +36,7 @@ src/
     zones.ts               # CardInstance {uid,id}, immutable zone helpers
     hypergeometric.ts      # exact BigInt binomials, P(X≥k), mulligan model, by-turn odds
     decklist-parser.ts     # generic line parser, parameterised by a card-number RegExp (+ error example)
+    card-art.ts            # publisher URL checks, cache state, offline fallback and saved art
     storage.ts             # versioned localStorage keys, safe JSON parse, injectable store
   games/
     registry.ts            # GAMES list → home page tiles & modes
@@ -59,8 +60,8 @@ src/
       engine.ts            # pure reducer + selectors (powerOf, counterTotal, battleOutcome …)
       match.ts             # two-sided match + cross-board BATTLE action
       validate.ts, import.ts, lab.ts, storage.ts, index.ts
-      ui/                  # OPBoard, SoloGame, VersusGame, DeckManager, CurveLab, CardTile
-  components/              # shared UI (Btn, Modal, TopBar, Toast, ClientOnly, SW register,
+      ui/                  # OPBoard, SoloGame, VersusGame, DeckManager, CurveLab
+  components/              # CardTile, BoardControls, useCardArt and shared UI (Btn, Modal, TopBar, Toast, ClientOnly, SW register,
                            #   BarChart, useShortcuts, useMediaQuery)
   app/                     # routes: /, /fusion-world/{solo,versus,decks,lab}/, /one-piece/{solo,versus,decks,lab}/
 public/  manifest.json, sw.js (template), icons/
@@ -118,6 +119,14 @@ Real card data lives in generated, bundled catalogs. **Never hand-type or invent
 
 Users can also add or override cards per deck at runtime in the deck builder, stored in `deck.customCards`.
 
+### Artwork and offline play
+
+- The sync script copies publisher URLs into `img` and the Fusion World leader back into `img2`. Catalog adapters expose `image` and `awakenedImage`. Older saved games recover missing URLs on load while keeping their saved stats and effects.
+- Use the shared `src/components/CardTile.tsx` for cards and thumbnails. It uses a plain lazy `<img>` with no referrer. `useArtSrc` selects the gradient frame for missing, broken or uncached offline images. Long-press opens `card-inspect`. Leaders and mobile action sheets also have an Inspect button. `inspect-flip` previews either Fusion World leader face without changing game state.
+- `DeckArt` uses `useDeckArt` to prefetch unique images for the selected deck, including leader backs. The `deck-art` button starts caching immediately and displays coverage. Both publishers require cross-origin `no-cors` requests. Keep `ART_HOSTS` and `ART_CACHE` (`tcg-card-art-v1`) aligned in `src/core/card-art.ts` and `public/sw.js`. The worker serves art cache-first, stores opaque responses and returns 504 on network failure. Shell updates clean up only old `tcg-goldfish-*` caches.
+- Below 768px the leader, counts and turn status sit above the play area, resource strip and hand. `BoardControls.tsx` provides the compact `hud-toggle` and `action-sheet`. Combo and counter selections open the calculator. One Piece also has `select-counter` in hand actions and `match-toggle` in two-sided play. Keep the sheet above the dock using `--dock-height` in `globals.css`, including the bottom safe area. Mark names with `data-card-name` and truncate long names with normal word breaking and no hyphenation.
+- After a production build run `npm run e2e` with network access to both publishers. Chrome checks desktop gameplay and both 390×844 boards, including decoded art, word boundaries, dock clearance after scrolling, action sheets, long-press, inspection and offline cached and fallback frames. Review the five desktop and three portrait PNGs in `../tcg-goldfish-screenshots/`. `npm run test:browser` also covers long imports, damaged saves and hot-seat triggers.
+
 ## Rules conventions (Fusion World, Phase 1)
 
 - **Setup:** shuffle, draw 6, then put the top 8 into Life. The Life cards are dealt at setup, before the mulligan.
@@ -157,7 +166,7 @@ Users can also add or override cards per deck at runtime in the deck builder, st
 ## Coding conventions
 
 - TypeScript `strict`. Engines are **pure reducers** with no React, DOM or time/random calls; any seed is passed in.
-- There is no backend and no network at runtime. Persist only to localStorage through `core/storage`, using versioned keys `tcg-goldfish:v<N>:<scope>:<name>` and validators on load. If you change a persisted shape incompatibly, bump the version.
+- Gameplay works offline. The only external runtime requests are optional publisher images. Persist game and deck data to localStorage through `core/storage`, using versioned keys `tcg-goldfish:v<N>:<scope>:<name>` and validators on load. If you change a persisted shape incompatibly, bump the version.
 - Components that read localStorage render inside `<ClientOnly>`. Never read `window` during prerender.
 - Tap targets are at least 44px (`min-h-11 min-w-11`). Layouts must have no horizontal scroll at 390px wide. Check both 390×844 and 1280×800.
 - **Stable `data-testid`s** are used by Playwright QA, so don't rename them casually.

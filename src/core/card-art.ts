@@ -1,5 +1,5 @@
 /**
- * Official card artwork: offline-aware availability + an opt-in image cache.
+ * Official card artwork: offline-aware availability and a persistent image cache.
  *
  * Card images live on the publishers' servers (URLs are copied into the
  * bundled catalogs by scripts/sync-cards.mjs). They are cross-origin without
@@ -37,6 +37,29 @@ export function uniqueArtUrls(urls: Iterable<string | undefined | null>): string
   return [...out];
 }
 
+interface CardImages {
+  number: string;
+  image?: string;
+  awakenedImage?: string;
+}
+
+/** Fill art missing from older saves, preserving snapshot stats and custom text. */
+export function withCatalogArt<T extends CardImages>(card: T, lookup: (number: string) => CardImages | undefined): T {
+  const published = lookup(card.number);
+  if (!published) return card;
+  const front = !card.image && published.image;
+  const back = !card.awakenedImage && published.awakenedImage;
+  if (!front && !back) return card;
+  return { ...card, ...(front && { image: front }), ...(back && { awakenedImage: back }) };
+}
+
+export function restoreArt<T extends CardImages, S extends { cards: Record<string, T> }>(
+  state: S, lookup: (number: string) => CardImages | undefined,
+): S {
+  const cards = Object.fromEntries(Object.entries(state.cards).map(([id, card]) => [id, withCatalogArt(card, lookup)]));
+  return { ...state, cards };
+}
+
 // ── browser store (no-ops on the server / in tests without window) ──────────
 
 type Listener = () => void;
@@ -63,7 +86,7 @@ export async function refreshCachedArt(): Promise<void> {
     const keys = await cache.keys();
     let changed = false;
     for (const r of keys) {
-      if (!cached.has(r.url)) {
+      if (!cached.has(r.url) && !broken.has(r.url)) {
         cached.add(r.url);
         changed = true;
       }
@@ -113,6 +136,9 @@ export function artSrc(url: string | undefined | null): string | null {
 export function markArtBroken(url: string): void {
   if (broken.has(url)) return;
   broken.add(url);
+  cached.delete(url);
+  // Opaque errors are indistinguishable from images until decoding fails.
+  if (hasCaches()) void caches.open(ART_CACHE).then(cache => cache.delete(url)).catch(() => {});
   emit();
 }
 
@@ -131,6 +157,7 @@ export function artCoverage(urls: readonly string[]): number {
 const inflight = new Map<string, Promise<boolean>>();
 
 async function cacheOne(cache: Cache, url: string): Promise<boolean> {
+  if (broken.has(url)) return false;
   if (cached.has(url)) return true;
   let p = inflight.get(url);
   if (!p) {
@@ -143,7 +170,9 @@ async function cacheOne(cache: Cache, url: string): Promise<boolean> {
         // Cross-origin without CORS headers → opaque response; images can still display it.
         const res = await fetch(url, { mode: "no-cors", credentials: "omit", referrerPolicy: "no-referrer" });
         if (!(res.ok || res.type === "opaque")) return false;
-        await cache.put(url, res);
+        if (broken.has(url)) return false;
+        // A controlling worker may already have stored this opaque response.
+        if (!(await cache.match(url))) await cache.put(url, res);
         cached.add(url);
         return true;
       } catch {
@@ -195,6 +224,7 @@ export async function cacheArt(urls: readonly string[], onProgress?: (p: ArtProg
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, concurrency) }, worker));
+  progress.cached = artCoverage(list);
   progress.running = false;
   emit();
   report();

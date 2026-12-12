@@ -1,4 +1,6 @@
 "use client";
+import { restoreArt } from "@/core/card-art";
+import { opCatalogCard } from "../catalog";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { canUndo, createHistory, pushHistory, resetHistory, undo, type History } from "@/core/history";
@@ -13,8 +15,7 @@ import { applyMatchAction, createMatch, other, previewBattle, type OPMatchAction
 import { OP_RULES } from "../rules";
 import { OP_KEYS, isSavedVersus, type SavedVersus } from "../storage";
 import type { OPAction, OPDeck, OPTarget } from "../types";
-import { Hud } from "@/components/BoardControls";
-import { k } from "@/components/CardTile";
+import { CardTile, k } from "@/components/CardTile";
 import { OPBoard, Zone } from "./OPBoard";
 import { useDecks } from "./useDecks";
 
@@ -27,9 +28,16 @@ export function VersusGame() {
   const [first, setFirst] = useState<PlayerId>(boot?.first ?? "P1");
   const deckOf = useCallback((p: PlayerId, ids = deckIds): OPDeck => decks.byId(ids[p]) ?? decks.active, [decks, deckIds]);
   const [history, setHistory] = useState<History<OPMatchState>>(() =>
-    createHistory(boot?.state ?? createMatch({ P1: deckOf("P1"), P2: deckOf("P2") }, { first, seed: randomSeed() }), OP_RULES.historyLimit),
+    createHistory(boot ? {
+      ...boot.state,
+      players: {
+        P1: restoreArt(boot.state.players.P1, opCatalogCard),
+        P2: restoreArt(boot.state.players.P2, opCatalogCard),
+      },
+    } : createMatch({ P1: deckOf("P1"), P2: deckOf("P2") }, { first, seed: randomSeed() }), OP_RULES.historyLimit),
   );
   const [perspective, setView] = useState<PlayerId>(boot?.state.active ?? first);
+  const [battleOpen, setBattleOpen] = useState(false);
   const [game, setGame] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const m = history.present;
@@ -141,6 +149,11 @@ export function VersusGame() {
               "Pre-game: both players may mulligan, then Begin."
             )}
           </span>
+          {m.started && (
+            <Btn small data-testid="match-toggle" aria-expanded={battleOpen} onClick={() => setBattleOpen(!battleOpen)}>
+              {battleOpen ? "Hide battle −" : "Battle +"}
+            </Btn>
+          )}
           {!wide && (
             <div className="flex rounded-lg border border-slate-700" role="group" aria-label="Perspective">
               {PLAYERS.map((p) => (
@@ -160,7 +173,11 @@ export function VersusGame() {
           )}
         </div>
 
-        {m.started && <MatchBattle key={m.active} m={m} send={send} />}
+        {m.started && (
+          <div className={battleOpen ? "hud-content" : "hidden"}>
+            <MatchBattle key={m.active} m={m} send={send} />
+          </div>
+        )}
 
         {wide ? (
           <div className="grid grid-cols-2 gap-3" data-testid="split-board">
@@ -232,7 +249,6 @@ function MatchBattle({ m, send }: { m: OPMatchState; send: (a: OPMatchAction) =>
 
   return (
     <div className="mb-3">
-      <Hud label="Resolve battle" count={cs.length}>
       <Zone title={`Battle: ${attP} attacks ${defP}`} testId="match-battle">
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="text-xs text-slate-400">
@@ -279,17 +295,8 @@ function MatchBattle({ m, send }: { m: OPMatchState; send: (a: OPMatchAction) =>
             const cd = cardOf(def, c.id);
             const on = cs.includes(c.uid);
             return (
-              <button
-                key={c.uid}
-                type="button"
-                data-testid="match-counter-option"
-                aria-pressed={on}
-                onClick={() => setCounters(on ? cs.filter((u) => u !== c.uid) : [...cs, c.uid])}
-                className={`min-h-11 rounded-lg border px-2 text-left text-xs ${on ? "border-sky-400 bg-sky-800 text-white" : "border-slate-700 bg-slate-800 text-slate-300"}`}
-              >
-                <b>+{k(counterValue(cd))}</b> {cd.name}
-                {cd.type === "EVENT" ? ` (${cd.cost} DON!!)` : ""}
-              </button>
+              <CardTile key={c.uid} size="counter" card={cd} testId="match-counter-option" selected={on}
+                onClick={() => setCounters(on ? cs.filter((u) => u !== c.uid) : [...cs, c.uid])} />
             );
           })}
         </div>
@@ -331,7 +338,6 @@ function MatchBattle({ m, send }: { m: OPMatchState; send: (a: OPMatchAction) =>
           </div>
         )}
       </Zone>
-      </Hud>
     </div>
   );
 }

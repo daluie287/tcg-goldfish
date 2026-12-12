@@ -63,7 +63,7 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         data-testid={testId}
-        className="flex max-h-[88dvh] w-full max-w-2xl flex-col rounded-t-2xl border border-slate-700 bg-slate-900 shadow-2xl sm:rounded-2xl"
+        className="flex max-h-[94dvh] w-full max-w-2xl flex-col rounded-t-2xl border border-slate-700 bg-slate-900 shadow-2xl sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-700 px-4 py-2">

@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import { BarChart } from "@/components/BarChart";
 import { Disclaimer, TopBar } from "@/components/ui";
 import { pAtLeast, pAtLeastWithMulligan, pByTurn } from "@/core/hypergeometric";
-import { deckSize } from "../card-db";
+import { CardTile, DeckArt } from "@/components/CardTile";
+import { deckCardMap, deckSize, resolveCard } from "../card-db";
 import { costCurve, counterDistribution, deckRows, successCount, totalCounterValue, type LabTarget } from "../lab";
 import { OP_RULES } from "../rules";
 import { useDecks } from "./useDecks";
@@ -55,7 +56,7 @@ export function CurveLab() {
 
   return (
     <div className="min-h-dvh pb-10">
-      <TopBar title="One Piece · Opening Hand & Curve Lab" back="/one-piece/" />
+      <TopBar right={<DeckArt cards={Object.values(deckCardMap(deck))} />} title="One Piece · Opening Hand & Curve Lab" back="/one-piece/" />
       <main className="mx-auto max-w-4xl px-3 pt-2">
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="text-sm">
@@ -83,16 +84,19 @@ export function CurveLab() {
             </select>
           </label>
           {kind === "card" && (
-            <label className="text-sm sm:col-span-2">
-              Card
-              <select className="min-h-11 w-full rounded-lg bg-slate-800 px-2" value={effectiveCard} data-testid="lab-card" onChange={(e) => setCardNum(e.target.value)}>
-                {rows.map((r) => (
-                  <option key={r.number} value={r.number}>
-                    {r.count}× {r.number} {r.card.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="flex items-end gap-2">
+              {effectiveCard && <CardTile size="thumb" card={resolveCard(deck, effectiveCard)} />}
+              <label className="min-w-0 flex-1 text-sm">
+                Card
+                <select className="min-h-11 w-full rounded-lg bg-slate-800 px-2" value={effectiveCard} data-testid="lab-card" onChange={(e) => setCardNum(e.target.value)}>
+                  {rows.map((r) => (
+                    <option key={r.number} value={r.number}>
+                      {r.count}× {r.number} {r.card.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
           )}
           {(kind === "cost" || kind === "costLE") && (
             <label className="text-sm">

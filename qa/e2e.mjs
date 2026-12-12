@@ -280,6 +280,8 @@ async function fwSolo() {
     await step("awaken at 4 life", async () => {
       const before = await text(page, "leader-power");
       await tid(page, "awaken").click();
+      const back = await tid(page, "leader").locator("img").getAttribute("src");
+      assert(back.endsWith("_b.webp"), "awakened leader should show back art");
       await page.getByText("AWAKENED", { exact: true }).waitFor();
       assert(await tid(page, "awaken").isDisabled(), "awaken only once");
       assert((await text(page, "leader-power")) !== before, "leader power changes on awaken");
@@ -294,7 +296,7 @@ async function fwSolo() {
       assert(await tid(page, "awaken").isDisabled(), "awaken disabled at 5 life");
       await tid(page, "take-life").click();
       await tid(page, "awaken").click();
-      await page.screenshot({ path: join(SHOTS, "fw-solo.png") });
+      await capture(page, "fw-solo");
     });
 
     await step("curve lab: probabilities, turn table and charts", async () => {
@@ -311,7 +313,7 @@ async function fwSolo() {
       const pOpen2 = await numAttr(page, "lab-p-open", "data-value");
       assert(pOpen2 < pOpen, `P(≥2) < P(≥1): ${pOpen2} vs ${pOpen}`);
       await tid(page, "lab-k").fill("1");
-      await page.screenshot({ path: join(SHOTS, "fw-odds.png"), fullPage: false });
+      await capture(page, "fw-odds");
     });
 
     await noProblems(problems);
@@ -376,7 +378,7 @@ async function fwVersus() {
       await tid(page, "undo").click();
       eq(await num(page, "p1-life-count"), 8, "P1 life after undo");
       await tid(page, "p1-take-life").click();
-      await page.screenshot({ path: join(SHOTS, "fw-two-sided.png") });
+      await capture(page, "fw-two-sided");
     });
 
     await noProblems(problems);
@@ -455,7 +457,7 @@ async function opSolo() {
       await tid(page, "calc-mode-defend").click();
       eq(await numAttr(page, "counter-total", "data-value"), 0, "counter total starts at 0");
       // Character counters are free; event counters also need DON!! for their cost.
-      const characterCounter = tid(page, "counter-option").filter({ hasNotText: "(event" });
+      const characterCounter = page.locator('[data-testid="counter-option"][data-type="CHARACTER"]');
       for (let i = 0; i < 10 && (await characterCounter.count()) === 0; i++) await tid(page, "draw").click();
       assert((await characterCounter.count()) > 0, "no character counter cards in hand");
       const base = await numAttr(page, "defense-power", "data-value");
@@ -511,7 +513,7 @@ async function opSolo() {
       await tid(page, "trigger-hand").click();
       eq(await num(page, "life-count"), before - 1, "life");
       eq(await count(page, "hand-card"), hand + 1, "trigger card added to hand");
-      await page.screenshot({ path: join(SHOTS, "op-solo.png") });
+      await capture(page, "op-solo");
     });
 
     await step("curve lab: odds, cost curve and counter distribution", async () => {
@@ -601,6 +603,7 @@ async function opVersus() {
     });
 
     await step("cross-board battle: P2 leader attacks P1 leader", async () => {
+      await tid(page, "match-toggle").click();
       await tid(page, "match-battle").waitFor();
       await tid(page, "p2-leader-don").click();
       const life = await num(page, "p1-life-count");
@@ -617,7 +620,8 @@ async function opVersus() {
       await tid(page, "undo").click();
       if (await tid(page, "p1-trigger-modal").isVisible()) await tid(page, "p1-trigger-undo").click();
       eq(await num(page, "p1-life-count"), life + 1, "P1 life after undo");
-      await page.screenshot({ path: join(SHOTS, "op-two-sided.png") });
+      await tid(page, "match-toggle").click();
+      await capture(page, "op-two-sided");
     });
 
     await noProblems(problems);
@@ -626,29 +630,156 @@ async function opVersus() {
   }
 }
 
-async function fwMobile() {
+async function waitForDeckArt(page) {
+  await page.waitForFunction(() => {
+    const match = document.querySelector('[data-testid="deck-art"]')?.textContent.match(/Art offline (\d+)\/(\d+)/);
+    return match && Number(match[1]) > 0 && match[1] === match[2];
+  }, null, { timeout: 45000 });
+}
+
+async function waitForArt(page) {
+  await page.waitForFunction(() => [...document.images].every(img => {
+    const r = img.getBoundingClientRect();
+    return !r.width || r.bottom <= 0 || r.top >= innerHeight || (img.complete && img.naturalWidth > 0);
+  }), null, { timeout: 30000 });
+  await page.evaluate(async () => {
+    await Promise.all([...document.images].filter(img => {
+      const r = img.getBoundingClientRect();
+      return r.width && r.bottom > 0 && r.top < innerHeight;
+    }).map(img => img.decode()));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
+
+async function capture(page, name) {
+  await page.evaluate(() => {
+    document.activeElement?.blur();
+    window.scrollTo(0, 0);
+  });
+  await waitForArt(page);
+  await page.screenshot({ path: join(SHOTS, name + ".png") });
+}
+
+async function checkPortrait(page, sheet = false) {
+  await fits(page, MOBILE.width);
+  await waitForArt(page);
+  const errors = await page.evaluate((sheet) => {
+    const board = document.querySelector('[data-testid="board"]');
+    const root = sheet ? board.querySelector(".action-sheet") : board;
+    const dock = document.querySelector("nav.fixed").getBoundingClientRect();
+    const errors = [];
+    for (const el of [root, ...root.querySelectorAll("*")]) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || r.bottom <= 0 || r.top >= innerHeight) continue;
+      if (r.bottom > dock.top + 0.5) errors.push(`${el.tagName} ${el.dataset.testid} bottom ${r.bottom} > ${dock.top}`);
+      if (el.matches("[data-card-name]")) {
+        const style = getComputedStyle(el);
+        if (style.wordBreak !== "normal" || style.overflowWrap !== "normal" || style.hyphens !== "none")
+          errors.push("Unsafe wrapping: " + el.textContent);
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          for (const match of node.data.matchAll(/\S+/g)) {
+            const range = new Range();
+            range.setStart(node, match.index);
+            range.setEnd(node, match.index + match[0].length);
+            if (new Set([...range.getClientRects()].map(r => r.top)).size > 1)
+              errors.push("Split word: " + match[0]);
+          }
+        }
+      }
+    }
+    for (const tile of root.querySelectorAll(".card-tile")) {
+      if (tile.offsetWidth && !tile.querySelector("img")) errors.push("Missing art: " + tile.title);
+    }
+    return errors;
+  }, sheet);
+  assert(!errors.length, errors.join(" | "));
+}
+
+async function portrait(fw) {
+  const game = fw ? "fusion-world" : "one-piece";
+  const short = fw ? "fw" : "op";
   const { context, page, problems } = await openPage(MOBILE);
+  const field = fw ? "battle-card" : "character-card";
+  const unit = page.locator(`[data-testid="hand-card"][data-type="${fw ? "BATTLE" : "CHARACTER"}"]`);
+  const closeSheet = () => page.getByRole("button", { name: "Close actions" }).click();
   try {
-    await step("FW solo at 390×844 has no horizontal overflow", async () => {
-      await freshStorage(page, "/fusion-world/solo/");
+    await step("hand sheet above dock, inspection and full art", async () => {
+      await page.goto(`/${game}/solo/`);
       await tid(page, "hand-card").first().waitFor();
-      await fits(page, MOBILE.width);
-    });
-    await step("still fits with hand actions, energy, battle and combo areas open", async () => {
+      await tid(page, "next-turn").click();
       await tid(page, "next-turn").click();
       await tid(page, "hand-card").first().click();
-      await tid(page, "charge").click();
-      await tid(page, "hand-card").first().click();
-      await tid(page, "hand-actions").getByRole("button", { name: "Play free" }).click();
-      await tid(page, "hand-card").first().click();
-      await fits(page, MOBILE.width);
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await page.screenshot({ path: join(SHOTS, "fw-mobile.png") });
+      await checkPortrait(page, true);
+      await page.locator(".action-sheet").getByTestId("inspect").click();
+      await modalOnTop(page, "card-inspect");
+      await waitForArt(page);
+      await tid(page, "modal-close").click();
+      if (fw) await tid(page, "charge").click();
+      else await closeSheet();
     });
-    await step("FW two-sided, decks and lab fit at 390px", async () => {
-      for (const path of ["/fusion-world/versus/", "/fusion-world/decks/", "/fusion-world/lab/", "/"]) {
+    await step("long-press inspects without playing or selecting", async () => {
+      await tid(page, "hand-card").first().click({ delay: 600 });
+      await tid(page, "card-inspect").waitFor();
+      await tid(page, "modal-close").click();
+      eq(await count(page, "hand-actions"), 0, "no actions after long press");
+    });
+    await step("play three cards and inspect field actions", async () => {
+      for (let i = 0; i < 3; i++) {
+        for (let n = 0; n < 15 && !(await unit.count()); n++) await tid(page, "draw").click();
+        await unit.first().click();
+        await tid(page, "hand-actions").getByRole("button", { name: "Play free" }).click();
+        eq(await count(page, field), i + 1, "field count");
+      }
+      await tid(page, field).first().click();
+      await checkPortrait(page, true);
+      await closeSheet();
+      while (await count(page, "hand-card") < 5) await tid(page, "draw").click();
+    });
+    await step("automatic prefetch completes for the active deck", async () => {
+      await waitForDeckArt(page);
+    });
+    await step("populated board has decoded art, intact words and no dock overlap", async () => {
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await checkPortrait(page);
+      await capture(page, short + "-mobile");
+      const hand = await tid(page, "hand-card").first().boundingBox();
+      assert(hand.y + hand.height <= (await page.locator("nav.fixed").boundingBox()).y, "hand behind dock");
+    });
+    await step("inspect leader and check calculator toggle", async () => {
+      await page.locator(".leader-actions").getByTestId("inspect").click();
+      await modalOnTop(page, "card-inspect");
+      const art = tid(page, "card-inspect").locator("img");
+      await art.waitFor();
+      if (fw) {
+        await capture(page, "fw-inspect-mobile");
+        const front = await art.getAttribute("src");
+        await tid(page, "inspect-flip").click();
+        await waitForArt(page);
+        assert(await art.getAttribute("src") !== front, "awakened image did not change");
+      }
+      await tid(page, "modal-close").click();
+      eq(await attr(page, "hud-toggle", "aria-expanded"), "false", "initial HUD");
+      if (fw) {
+        while (!(await unit.count()) && await num(page, "deck-count")) await tid(page, "draw").click();
+        await unit.first().click();
+        await tid(page, "combo").click();
+      } else {
+        const options = tid(page, "hand-card").filter({ hasText: /\+\d+K/ });
+        while (!(await options.count()) && await num(page, "deck-count")) await tid(page, "draw").click();
+        await options.first().click();
+        await tid(page, "select-counter").click();
+        assert(await numAttr(page, "counter-total", "data-value") > 0, "counter missing from HUD");
+      }
+      eq(await attr(page, "hud-toggle", "aria-expanded"), "true", "active HUD");
+      await tid(page, "hud-toggle").click();
+      eq(await attr(page, "hud-toggle", "aria-expanded"), "false", "HUD can be tucked away");
+      await fits(page, MOBILE.width);
+    });
+    await step("two-sided, decks and lab fit at 390px", async () => {
+      for (const path of [`/${game}/versus/`, `/${game}/decks/`, `/${game}/lab/`, "/"]) {
         await page.goto(path);
-        await page.waitForLoadState("networkidle");
+        await page.locator("main").waitFor();
         await fits(page, MOBILE.width);
       }
     });
@@ -678,10 +809,20 @@ async function offline() {
     await step("visit FW solo online, then reload it offline", async () => {
       await page.goto("/fusion-world/solo/");
       await tid(page, "hand-card").first().waitFor();
+      await tid(page, "deck-art").click();
+      await waitForDeckArt(page);
+      await waitForArt(page);
       await context.setOffline(true);
       await page.reload();
       await tid(page, "hand-card").first().waitFor();
       eq(await count(page, "hand-card"), 6, "hand after offline reload");
+      await tid(page, "leader").locator("img").waitFor();
+      await waitForArt(page);
+      await page.locator(".leader-actions").getByTestId("inspect").click();
+      await tid(page, "inspect-flip").click();
+      await waitForArt(page);
+      eq(await tid(page, "card-inspect").locator("img").count(), 1, "awakened art cached offline");
+      await tid(page, "modal-close").click();
       await tid(page, "next-turn").click();
       assert(/Turn 1/.test(await text(page, "turn-indicator")), "game still playable offline");
     });
@@ -689,6 +830,8 @@ async function offline() {
       await page.goto("/one-piece/solo/");
       await tid(page, "hand-card").first().waitFor();
       eq(await count(page, "hand-card"), 5, "OP hand offline");
+      eq(await page.locator(".card-tile img").count(), 0, "uncached art requests offline");
+      eq(await page.locator(".card-tile:visible [data-card-name]").count(), 6, "fallback frames");
     });
     await noProblems(problems);
   } finally {
@@ -708,7 +851,8 @@ try {
   await scenario("FW Two-Sided Self-Test", fwVersus);
   await scenario("OP Solo Goldfish", opSolo);
   await scenario("OP Two-Sided + decklist import", opVersus);
-  await scenario("FW Solo mobile 390x844", fwMobile);
+  await scenario("FW Solo mobile 390x844", () => portrait(true));
+  await scenario("OP Solo mobile 390x844", () => portrait(false));
   await scenario("Offline (service worker)", offline);
 
   console.log("\n── Summary ──");

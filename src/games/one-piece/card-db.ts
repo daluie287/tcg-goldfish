@@ -1,3 +1,4 @@
+import { withCatalogArt } from "@/core/card-art";
 import { OP_CARD_INDEX } from "./cards";
 import { opCatalogCard } from "./catalog";
 import { OP_RULES } from "./rules";
@@ -33,7 +34,7 @@ export function leaderLife(leader: Pick<OPCard, "colors" | "life">): number {
  */
 export function lookupCard(deck: Pick<OPDeck, "customCards"> | undefined, number: string): OPCard | undefined {
   const custom = deck?.customCards;
-  if (custom && Object.hasOwn(custom, number)) return custom[number];
+  if (custom && Object.hasOwn(custom, number)) return withCatalogArt(custom[number], opCatalogCard);
   return opCatalogCard(number) ?? (Object.hasOwn(OP_CARD_INDEX, number) ? OP_CARD_INDEX[number] : undefined);
 }
 
