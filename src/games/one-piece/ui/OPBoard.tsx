@@ -27,6 +27,8 @@ export interface OPBoardProps {
   active?: boolean;
   /** Show an in-board Mulligan button (two-sided mode). */
   showMulligan?: boolean;
+  /** Undo from inside the trigger modal (which covers the bottom bar). */
+  onUndo?: () => void;
 }
 
 export function Zone({ title, right, children, testId }: { title: ReactNode; right?: ReactNode; children: ReactNode; testId?: string }) {
@@ -65,7 +67,7 @@ function Stepper({ value, onChange, testId, label }: { value: number; onChange: 
   );
 }
 
-export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = true, showMulligan = false }: OPBoardProps) {
+export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = true, showMulligan = false, onUndo }: OPBoardProps) {
   const t = (id: string) => `${idPrefix}${id}`;
   const [selHand, setSelHand] = useState<string | null>(null);
   const [selTarget, setSelTarget] = useState<OPTarget>("leader");
@@ -460,7 +462,7 @@ export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = tru
 
       <TrashModal open={trashOpen} onClose={() => setTrashOpen(false)} s={s} dispatch={dispatch} idPrefix={idPrefix} />
       <DeckModal open={deckOpen} onClose={() => setDeckOpen(false)} s={s} dispatch={dispatch} idPrefix={idPrefix} />
-      <TriggerModal key={s.pendingTrigger?.uid} s={s} dispatch={dispatch} idPrefix={idPrefix} />
+      <TriggerModal key={s.pendingTrigger?.uid} s={s} dispatch={dispatch} idPrefix={idPrefix} onUndo={onUndo} />
     </div>
   );
 }
@@ -649,7 +651,7 @@ function DeckModal({ open, onClose, s, dispatch, idPrefix }: ModalProps) {
 }
 
 /** Opens automatically while a revealed life card with a [Trigger] awaits a decision. */
-function TriggerModal({ s, dispatch, idPrefix }: Omit<ModalProps, "open" | "onClose">) {
+function TriggerModal({ s, dispatch, idPrefix, onUndo }: Omit<ModalProps, "open" | "onClose"> & { onUndo?: () => void }) {
   const [replacement, setReplacement] = useState("");
   const t = s.pendingTrigger;
   const c = t ? cardOf(s, t.id) : undefined;
@@ -693,6 +695,11 @@ function TriggerModal({ s, dispatch, idPrefix }: Omit<ModalProps, "open" | "onCl
             <Btn variant="success" data-testid={`${idPrefix}trigger-hand`} onClick={() => dispatch({ type: "RESOLVE_TRIGGER", choice: "hand" })}>
               Add to hand
             </Btn>
+            {onUndo && (
+              <Btn variant="ghost" data-testid={`${idPrefix}trigger-undo`} onClick={onUndo} title="Undo the damage that revealed this card">
+                Undo
+              </Btn>
+            )}
           </div>
           <p className="text-xs text-slate-500">Effects are not automated: resolve the trigger text yourself with the board controls.</p>
         </div>

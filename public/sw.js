@@ -32,18 +32,20 @@ async function serve(request, url) {
   const cache = await caches.open(CACHE);
   // Next adds a variable ?_rsc token to the exported .txt payloads.
   const cached = await cache.match(path, { ignoreSearch: true });
-  if (cached) return cached;
+  // Next's static-export prefetcher probes routes with HEAD before fetching
+  // their payloads, so answer HEAD from the same cache (headers, no body).
+  if (cached) return request.method === "HEAD" ? new Response(null, { status: cached.status, statusText: cached.statusText, headers: cached.headers }) : cached;
   try {
     return await fetch(request);
   } catch {
     if (navigation) return (await cache.match("/")) || new Response("Offline", { status: 503 });
-    return new Response("", { status: 504 });
+    return new Response(null, { status: 504 });
   }
 }
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET") return;
+  if (req.method !== "GET" && req.method !== "HEAD") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   event.respondWith(serve(req, url));

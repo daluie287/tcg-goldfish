@@ -19,6 +19,7 @@ Phase 1 covers Dragon Ball Super Fusion World. Phase 2 adds the One Piece Card G
 | Types | `npm run typecheck` (or `npx tsc --noEmit`) |
 | Static build | `npm run build` (next build + `scripts/postbuild-sw.mjs`) |
 | Serve build | `npm start` (serves `out/` on port 3210) |
+| E2E QA (after build) | `npm run e2e` (headless `/usr/bin/google-chrome` via `qa/e2e.mjs`; own static server on a free port 3200-3299; screenshots → `../tcg-goldfish-screenshots/`) |
 | Regenerate icons | `npm run icons` |
 
 All four checks must pass before a commit: `npm test && npm run lint && npx tsc --noEmit && npm run build`.
@@ -167,7 +168,7 @@ Users can also add or override cards per deck at runtime in the deck builder, st
     - Field: `character-slot` ×5 (`data-index`, `data-filled`), `character-card`, `character-ko`, `stage` (`data-filled`), `stage-card`, `target-actions`, `attack`, `toggle-rest`.
     - Hand: `hand-card`, `play-card`, `play-free`, `discard`, `replace-select`.
     - Calculator: `battle-calc`, `calc-mode-attack`, `calc-mode-defend`, `attack-power`, `opp-power`, `incoming-power`, `defense-power`, `counter-option`, `counter-total` (`data-value`), `battle-result` (`data-success`), `use-counters`.
-    - Triggers: `trigger-modal`, `trigger-activate`, `trigger-play`, `trigger-hand`.
+    - Triggers: `trigger-modal`, `trigger-activate`, `trigger-play`, `trigger-hand`, `trigger-undo` (the modal covers the bottom bar).
     - Two-sided: board ids prefixed `p1-`/`p2-`, plus `match-battle`, `battle-attacker`, `battle-defender`, `match-counter-option`, `match-counter-total`, `match-battle-result`, `match-battle-resolve`.
     - Lab: `counter-dist`, `counter-summary`.
 - The service worker is registered only in production. `public/sw.js` is a template; `scripts/postbuild-sw.mjs` injects the precache list and a content-hash version into `out/sw.js`.

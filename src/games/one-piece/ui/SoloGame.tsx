@@ -125,7 +125,7 @@ export function SoloGame() {
           </span>
           <span className="hidden text-xs text-slate-500 sm:inline">Keys: D draw · N next turn · M mulligan · Z undo · R reset</span>
         </div>
-        <OPBoard key={game} state={s} dispatch={dispatch} />
+        <OPBoard key={game} state={s} dispatch={dispatch} onUndo={doUndo} />
         <div className="mt-3">
           <Disclaimer />
         </div>

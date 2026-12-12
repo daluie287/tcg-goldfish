@@ -165,14 +165,14 @@ export function VersusGame() {
           <div className="grid grid-cols-2 gap-3" data-testid="split-board">
             {PLAYERS.map((p) => (
               <div key={`${game}-${p}`} className={`min-w-0 rounded-2xl p-1 ${m.active === p && m.started ? "ring-2 ring-sky-500/70" : ""}`}>
-                <OPBoard state={m.players[p]} dispatch={playerDispatch(p)} idPrefix={`${p.toLowerCase()}-`} label={p} active={m.active === p} showMulligan />
+                <OPBoard state={m.players[p]} dispatch={playerDispatch(p)} idPrefix={`${p.toLowerCase()}-`} label={p} active={m.active === p} showMulligan onUndo={doUndo} />
               </div>
             ))}
           </div>
         ) : (
           <div data-testid="single-board">
             <OpponentStrip m={m} p={other(view)} />
-            <OPBoard key={`${game}-${view}`} state={m.players[view]} dispatch={playerDispatch(view)} idPrefix={`${view.toLowerCase()}-`} label={view} active={m.active === view} showMulligan />
+            <OPBoard key={`${game}-${view}`} state={m.players[view]} dispatch={playerDispatch(view)} idPrefix={`${view.toLowerCase()}-`} label={view} active={m.active === view} showMulligan onUndo={doUndo} />
           </div>
         )}
         <div className="mt-3">

@@ -71,7 +71,16 @@ it("serves slashless navigation, route payloads and chunks from a single version
   expect(w.fetch).not.toHaveBeenCalled();
 });
 
-it("leaves foreign and non-GET requests alone and avoids returning HTML for missing assets", async () => {
+it("answers HEAD route probes (Next prefetch) from the cache without a body", async () => {
+  const w = worker();
+  const res = await w.request("/one-piece/solo/", "cors", "HEAD");
+  expect(res?.status).toBe(200);
+  expect(res?.body).toBeNull();
+  expect((await w.request("/missing/", "cors", "HEAD"))?.status).toBe(504);
+  expect(w.fetch).toHaveBeenCalledTimes(1);
+});
+
+it("leaves foreign and non-GET/HEAD requests alone and avoids returning HTML for missing assets", async () => {
   const w = worker();
   expect(w.request("https://elsewhere.test/")).toBeUndefined();
   expect(w.request("/", "cors", "POST")).toBeUndefined();

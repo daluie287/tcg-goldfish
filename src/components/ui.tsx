@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 type Variant = "primary" | "secondary" | "danger" | "ghost" | "success";
 
@@ -51,7 +52,7 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  const dialog = (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center"
       onClick={onClose}
@@ -75,6 +76,10 @@ export function Modal({
       </div>
     </div>
   );
+  // Portal to <body> so an ancestor's stacking context (e.g. the inactive
+  // board's opacity in split two-sided view) can't trap the modal beneath
+  // the other board.
+  return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
 }
 
 export function TopBar({ title, back = "/", right }: { title: string; back?: string; right?: ReactNode }) {
