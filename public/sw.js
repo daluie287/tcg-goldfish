@@ -1,18 +1,13 @@
-/* TCG Goldfish service worker.
- * - Precaches the full static export (list injected by scripts/postbuild-sw.mjs).
- * - Navigations: cache-first (instant offline), refreshed in the background.
- * - Other same-origin GETs: cache-first, then network (and cached).
- * Bump happens automatically: postbuild injects a content hash as CACHE_VERSION.
- */
+/* Keep HTML, Next route data and chunks from the same static export together. */
 const CACHE_VERSION = "__CACHE_VERSION__";
 const PRECACHE = self.__PRECACHE_MANIFEST || [];
 const CACHE = `tcg-goldfish-${CACHE_VERSION}`;
 
 self.addEventListener("install", (event) => {
+  // addAll commits atomically. A missing chunk must fail installation so
+  // the last complete worker can keep serving its clients.
   event.waitUntil(
-    caches.open(CACHE).then((cache) =>
-      Promise.all(PRECACHE.map((url) => cache.add(new Request(url, { cache: "reload" })).catch(() => undefined))),
-    ).then(() => self.skipWaiting()),
+    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE.map((url) => new Request(url, { cache: "reload" })))),
   );
 });
 
@@ -31,18 +26,19 @@ function normalisePath(url) {
   return url.pathname;
 }
 
-async function fromCache(request, path) {
+async function serve(request, url) {
+  const navigation = request.mode === "navigate";
+  const path = navigation ? normalisePath(url) : url.pathname;
   const cache = await caches.open(CACHE);
-  return (await cache.match(request, { ignoreSearch: true })) || (path ? await cache.match(path, { ignoreSearch: true }) : undefined);
-}
-
-async function fetchAndCache(request) {
-  const res = await fetch(request);
-  if (res && res.ok && res.type === "basic") {
-    const cache = await caches.open(CACHE);
-    cache.put(request, res.clone()).catch(() => undefined);
+  // Next adds a variable ?_rsc token to the exported .txt payloads.
+  const cached = await cache.match(path, { ignoreSearch: true });
+  if (cached) return cached;
+  try {
+    return await fetch(request);
+  } catch {
+    if (navigation) return (await cache.match("/")) || new Response("Offline", { status: 503 });
+    return new Response("", { status: 504 });
   }
-  return res;
 }
 
 self.addEventListener("fetch", (event) => {
@@ -50,34 +46,5 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-
-  if (req.mode === "navigate") {
-    const path = normalisePath(url);
-    event.respondWith(
-      (async () => {
-        const cached = await fromCache(path, path);
-        const network = fetchAndCache(new Request(path)).catch(() => undefined);
-        if (cached) {
-          event.waitUntil(network);
-          return cached;
-        }
-        const res = await network;
-        if (res) return res;
-        return (await fromCache("/", "/index.html")) || new Response("Offline", { status: 503 });
-      })(),
-    );
-    return;
-  }
-
-  event.respondWith(
-    (async () => {
-      const cached = await fromCache(req);
-      if (cached) return cached;
-      try {
-        return await fetchAndCache(req);
-      } catch {
-        return new Response("", { status: 504 });
-      }
-    })(),
-  );
+  event.respondWith(serve(req, url));
 });

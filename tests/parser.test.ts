@@ -109,3 +109,33 @@ describe("Fusion World import", () => {
     }
   });
 });
+
+it("recognises compact counts, tagged leaders and commented headers across CRLF lines", () => {
+  const r = parseFWDecklist("// Leader (1)\r\n1xFB99-001\r\n// Main Deck\r\n4xFB01-002\r\nFB01-003x4\r\nFB01-004_p1X2");
+  expect(r.errors).toEqual([]);
+  expect(r.entries.map(({ number, count, leader }) => [number, count, leader])).toEqual([
+    ["FB99-001", 1, true], ["FB01-002", 4, false], ["FB01-003", 4, false], ["FB01-004", 2, false],
+  ]);
+  expect(one("Leader: 1xFB99-001").leader).toBe(true);
+  expect(one("Leader FB99-001").leader).toBe(true);
+  expect(one("Android 17 [FB01-050]x4")).toMatchObject({ name: "Android 17", count: 4 });
+});
+
+it("reports invalid quantities and multiple numbers without importing a phantom copy", () => {
+  const r = parseFWDecklist("-2 FB01-002\n2.5x FB01-003\nFB01-004 x-4\nFB01-005 FB01-006");
+  expect(r.errors.map((e) => e.line)).toEqual([1, 2, 3, 4]);
+  expect(r.entries).toEqual([]);
+});
+
+it("keeps extra leaders out of the main deck and warns", () => {
+  const r = importDecklist("[Leader]\nFB99-001\n4xFB01-002\nLeader: FB99-007\nFB99-001", "", "d");
+  expect(r.deck.leader).toBe("FB99-001");
+  expect(r.deck.main).toEqual([{ number: "FB01-002", count: 4 }]);
+  expect(r.warnings).toHaveLength(2);
+});
+
+it("keeps duplicate imports within the same count limit as a single line", () => {
+  const r = importDecklist("30x FB99-002\n21x FB99-002_p1\nFB99-003x4", "", "d");
+  expect(r.errors.map((e) => e.line)).toEqual([2]);
+  expect(r.deck.main).toEqual([{ number: "FB99-002", count: 30 }, { number: "FB99-003", count: 4 }]);
+});

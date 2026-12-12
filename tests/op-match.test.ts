@@ -113,3 +113,53 @@ describe("two-sided match", () => {
     expect(reduceMatch(m, { type: "PLAYER", player: "P1", action: { type: "RESOLVE_TRIGGER", choice: "hand" } })).toBe(m);
   });
 });
+
+it("prevents player-level turn actions from bypassing the match and granting extra DON!!", () => {
+  const m = run(make(), { type: "BEGIN" });
+  expect(reduceMatch(m, { type: "PLAYER", player: "P2", action: { type: "START_TURN" } })).toBe(m);
+  expect(reduceMatch(m, { type: "PLAYER", player: "P1", action: { type: "END_TURN" } })).toBe(m);
+});
+
+it("resolves a tied battle with a duplicate counter ID as a single discard and one hit", () => {
+  const start = run(make(), { type: "BEGIN" }, { type: "END_TURN" },
+    { type: "PLAYER", player: "P2", action: { type: "ATTACH_DON", target: "leader" } });
+  const m = deepFreeze({ ...start, players: { ...start.players,
+    P1: { ...start.players.P1, hand: [{ uid: "nami", id: "OP01-016" }] },
+    P2: { ...start.players.P2, log: Array<string>(80).fill("earlier action") },
+  } });
+  const battle = { type: "BATTLE", attacker: "leader", defender: "leader", counters: ["nami", "nami"] } as const;
+  const h = applyWithHistory(createHistory(m), reduceMatch, { ...battle, counters: [...battle.counters] });
+  expect(h.present.players.P1.life).toHaveLength(4);
+  expect(h.present.players.P1.trash).toHaveLength(1);
+  expect(h.present.players.P2.log).toHaveLength(80);
+  expect(undo(h).present).toBe(m);
+});
+
+it("requires rested targets unless a card effect allows active characters", () => {
+  const setup = run(make(), { type: "BEGIN" });
+  const uid = setup.players.P1.hand[0].uid;
+  const m = run(setup, { type: "PLAYER", player: "P1", action: { type: "MOVE", uid, from: "hand", to: "characters" } }, { type: "END_TURN" });
+  const battle = { type: "BATTLE", attacker: "leader", defender: uid, counters: [] } satisfies OPMatchAction;
+  expect(reduceMatch(m, battle)).toBe(m);
+  expect(reduceMatch(m, { ...battle, allowActive: true }).players.P2.leader.rested).toBe(true);
+  const rested = run(m, { type: "PLAYER", player: "P1", action: { type: "TOGGLE_REST", target: uid } });
+  expect(run(rested, battle).players.P2.leader.rested).toBe(true);
+});
+
+it("blocks another battle and turn changes while a trigger is pending", () => {
+  const start = run(make(), { type: "BEGIN" }, { type: "END_TURN" });
+  for (const p of ["P1", "P2"] as const) {
+    const m = deepFreeze({ ...start, players: { ...start.players, [p]: { ...start.players[p], pendingTrigger: { uid: "t", id: "OP01-017" } } } });
+    expect(reduceMatch(m, { type: "END_TURN" })).toBe(m);
+    expect(reduceMatch(m, { type: "BATTLE", attacker: "leader", defender: "leader", counters: [] })).toBe(m);
+  }
+});
+
+it("isolates nested card colors from subsequent deck edits and the other seat", () => {
+  const card = structuredClone(make().players.P1.cards[decks.P1.leader]);
+  const deck = { ...decks.P1, customCards: { [card.number]: card } };
+  const m = createMatch({ P1: deck, P2: deck }, { first: "P1", seed: 2 });
+  card.colors.push("Blue");
+  expect(m.players.P1.cards[card.number].colors).toEqual(["Red"]);
+  expect(m.players.P2.cards[card.number].colors).not.toBe(m.players.P1.cards[card.number].colors);
+});

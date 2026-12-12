@@ -130,7 +130,7 @@ export type OPAction =
   | { type: "CLEAR_BUFFS" }
   | { type: "USE_COUNTERS"; uids: string[]; payEvents?: boolean }
   | { type: "TAKE_LIFE"; checkTrigger?: boolean }
-  | { type: "RESOLVE_TRIGGER"; choice: TriggerChoice }
+  | { type: "RESOLVE_TRIGGER"; choice: TriggerChoice; replaceUid?: string }
   | { type: "MOVE"; uid: string; from: OPZone; to: OPZone; position?: "top" | "bottom" }
   | { type: "SHUFFLE_DECK" };
 

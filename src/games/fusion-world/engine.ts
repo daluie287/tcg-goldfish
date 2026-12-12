@@ -206,9 +206,16 @@ function moveCard(s: FWPlayerState, uid: string, from: ZoneName, to: ZoneName, p
 
 // ── reducer ───────────────────────────────────────────────────────────────
 export function applyAction(s: FWPlayerState, a: FWAction): ActionResult {
+  if ("count" in a && a.count !== undefined && (!Number.isSafeInteger(a.count) || a.count <= 0)) {
+    return fail(s, "Count must be a positive whole number.");
+  }
+  if (a.type === "ADD_BUFF") {
+    if (!Number.isSafeInteger(a.amount)) return fail(s, "Invalid buff.");
+    if (a.amount === 0) return ok(s);
+  }
   switch (a.type) {
     case "DRAW": {
-      const n = Math.max(1, Math.floor(a.count ?? 1));
+      const n = a.count ?? 1;
       return ok(drawN(s, n));
     }
 
@@ -242,6 +249,7 @@ export function applyAction(s: FWPlayerState, a: FWAction): ActionResult {
     }
 
     case "CHARGE": {
+      if (s.turn === 0) return fail(s, "Start your turn before charging.");
       if (!s.hand.some((c) => c.uid === a.uid)) return fail(s, "Card is not in your hand.");
       if (s.chargedThisTurn && !a.override) return fail(s, "Already charged this turn (use override to charge again).");
       const r = moveCard(s, a.uid, "hand", "energy");
@@ -255,7 +263,8 @@ export function applyAction(s: FWPlayerState, a: FWAction): ActionResult {
     }
 
     case "PAY_ENERGY": {
-      const r = payEnergy(s, Math.floor(a.amount));
+      if (!Number.isSafeInteger(a.amount) || a.amount <= 0) return fail(s, "Payment must be a positive whole number.");
+      const r = payEnergy(s, a.amount);
       return r.error ? r : ok(withLog(r.state, `Paid ${a.amount} energy.`));
     }
 
@@ -287,8 +296,11 @@ export function applyAction(s: FWPlayerState, a: FWAction): ActionResult {
       return ok({ ...s, leader: { ...s.leader, drawOnAttack: a.on } });
 
     case "LEADER_ATTACK": {
+      if (s.turn === 0) return fail(s, "Start your turn before attacking.");
+      if (s.goingFirst && s.turn === 1) return fail(s, "The player going first cannot attack on turn 1.");
       if (s.leader.rested) return fail(s, "Leader is already rested.");
-      let next = withLog({ ...s, leader: { ...s.leader, rested: true } }, `Leader attacks (${powerBreakdown(s).total.toLocaleString()} power).`);
+      const attacking = { ...s, focus: "leader", leader: { ...s.leader, rested: true } };
+      let next = withLog(attacking, `Leader attacks (${powerBreakdown(attacking).total.toLocaleString()} power).`);
       if (s.leader.drawOnAttack) next = drawN(next, 1, "Attack draw");
       return ok(next);
     }
@@ -301,6 +313,8 @@ export function applyAction(s: FWPlayerState, a: FWAction): ActionResult {
       const inHand = s.hand.find((c) => c.uid === a.uid);
       if (!inHand) return fail(s, "Card is not in your hand.");
       const def = cardOf(s, inHand.id);
+      const expected = a.type === "PLAY_BATTLE" ? "BATTLE" : "EXTRA";
+      if (def.type !== expected) return fail(s, `Choose a ${expected} card.`);
       let cur = s;
       if (a.pay) {
         const paid = payEnergy(s, def.cost);
@@ -320,6 +334,8 @@ export function applyAction(s: FWPlayerState, a: FWAction): ActionResult {
     }
 
     case "PLAY_COMBO": {
+      const inst = s.hand.find((c) => c.uid === a.uid);
+      if (!inst || cardOf(s, inst.id).type !== "BATTLE") return fail(s, "Choose a Battle card in hand to combo.");
       const r = moveCard(s, a.uid, "hand", "combo");
       if (r.error) return r;
       const c = r.state.combo[r.state.combo.length - 1];
@@ -337,6 +353,7 @@ export function applyAction(s: FWPlayerState, a: FWAction): ActionResult {
     }
 
     case "CLEAR_BUFFS":
+      if (s.leader.buff === 0 && s.battle.every((c) => c.buff === 0)) return ok(s);
       return ok({
         ...s,
         leader: { ...s.leader, buff: 0 },

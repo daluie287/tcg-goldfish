@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Btn, Modal } from "@/components/ui";
 import {
   activeEnergy,
+  availableEnergy,
   canAwaken,
   canMulligan,
   cardOf,
@@ -62,7 +63,7 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
     <div className={`flex flex-col gap-2 ${active ? "" : "opacity-90"}`} data-testid={t("board")}>
       {label && (
         <div className="flex items-center justify-between px-1">
-          <span className={`text-sm font-black ${active ? "text-orange-400" : "text-slate-400"}`}>
+          <span className={`min-w-0 truncate text-sm font-black ${active ? "text-orange-400" : "text-slate-400"}`}>
             {label} · {s.deckName}
           </span>
           <span className="flex items-center gap-2 text-xs text-slate-400">
@@ -104,7 +105,7 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
             </div>
             <p className="line-clamp-2 text-xs text-slate-300">{s.leader.awakened ? leader.awakenedEffect : leader.effect}</p>
             <div className="flex flex-wrap gap-1">
-              <Btn small variant="primary" data-testid={t("leader-attack")} disabled={s.leader.rested} onClick={() => act({ type: "LEADER_ATTACK" })}>
+              <Btn small variant="primary" data-testid={t("leader-attack")} disabled={!active || !s.turn || (s.goingFirst && s.turn === 1) || s.leader.rested} onClick={() => act({ type: "LEADER_ATTACK" })}>
                 Attack
               </Btn>
               <Btn
@@ -171,7 +172,7 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
         }
       >
         <div className="flex flex-wrap items-center gap-2">
-          <label className="text-xs text-slate-400">
+          <label className="min-w-0 max-w-full text-xs text-slate-400">
             Card in battle{" "}
             <select
               className="min-h-11 rounded-lg bg-slate-800 px-2 text-sm"
@@ -278,7 +279,7 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
               </Btn>
             )}
             {[1, 2, 3].map((n) => (
-              <Btn key={n} small data-testid={t(`pay-${n}`)} disabled={energyActive < n} onClick={() => act({ type: "PAY_ENERGY", amount: n })}>
+              <Btn key={n} small data-testid={t(`pay-${n}`)} disabled={availableEnergy(s) < n} onClick={() => act({ type: "PAY_ENERGY", amount: n })}>
                 Pay {n}
               </Btn>
             ))}
@@ -328,6 +329,7 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
         {handCard && (
           <HandActions
             s={s}
+            active={active}
             uid={handCard.uid}
             idPrefix={idPrefix}
             onAction={(a) => act(a, "hand")}
@@ -357,11 +359,11 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
   );
 }
 
-function HandActions({ s, uid, idPrefix, onAction }: { s: FWPlayerState; uid: string; idPrefix: string; onAction: (a: FWAction) => void }) {
+function HandActions({ s, active, uid, idPrefix, onAction }: { s: FWPlayerState; active: boolean; uid: string; idPrefix: string; onAction: (a: FWAction) => void }) {
   const t = (id: string) => `${idPrefix}${id}`;
   const inst = s.hand.find((c) => c.uid === uid)!;
   const c = cardOf(s, inst.id);
-  const affordable = activeEnergy(s) + (s.energyMarker === "available" ? 1 : 0) >= c.cost;
+  const affordable = availableEnergy(s) >= c.cost;
   return (
     <div className="mt-2 rounded-lg bg-slate-800 p-2" data-testid={t("hand-actions")}>
       <div className="mb-1 text-xs">
@@ -375,7 +377,7 @@ function HandActions({ s, uid, idPrefix, onAction }: { s: FWPlayerState; uid: st
       </div>
       <div className="flex flex-wrap gap-1">
         {c.type !== "EXTRA" ? (
-          <Btn small variant="primary" data-testid={t("play-card")} disabled={!affordable} onClick={() => onAction({ type: "PLAY_BATTLE", uid, pay: true })}>
+          <Btn small variant="primary" data-testid={t("play-card")} disabled={!affordable || c.type !== "BATTLE"} onClick={() => onAction({ type: "PLAY_BATTLE", uid, pay: true })}>
             Play (pay {c.cost})
           </Btn>
         ) : (
@@ -383,16 +385,16 @@ function HandActions({ s, uid, idPrefix, onAction }: { s: FWPlayerState; uid: st
             Use (pay {c.cost})
           </Btn>
         )}
-        <Btn small onClick={() => onAction(c.type === "EXTRA" ? { type: "PLAY_EXTRA", uid } : { type: "PLAY_BATTLE", uid })}>Play free</Btn>
-        <Btn small variant="success" data-testid={t("charge")} disabled={s.chargedThisTurn} onClick={() => onAction({ type: "CHARGE", uid })}>
+        <Btn small disabled={c.type === "LEADER"} onClick={() => onAction(c.type === "EXTRA" ? { type: "PLAY_EXTRA", uid } : { type: "PLAY_BATTLE", uid })}>Play free</Btn>
+        <Btn small variant="success" data-testid={t("charge")} disabled={!active || !s.turn || s.chargedThisTurn} onClick={() => onAction({ type: "CHARGE", uid })}>
           Charge
         </Btn>
-        {s.chargedThisTurn && (
+        {active && s.chargedThisTurn && (
           <Btn small variant="ghost" data-testid={t("charge-override")} onClick={() => onAction({ type: "CHARGE", uid, override: true })}>
             Charge (override)
           </Btn>
         )}
-        <Btn small data-testid={t("combo")} onClick={() => onAction({ type: "PLAY_COMBO", uid })}>
+        <Btn small data-testid={t("combo")} disabled={c.type !== "BATTLE"} onClick={() => onAction({ type: "PLAY_COMBO", uid })}>
           Combo +{k(c.comboPower)}
         </Btn>
         <Btn small variant="danger" onClick={() => onAction({ type: "MOVE", uid, from: "hand", to: "drop" })}>

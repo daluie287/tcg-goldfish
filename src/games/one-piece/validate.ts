@@ -18,7 +18,13 @@ export function validateDeck(deck: OPDeck): ValidationResult {
 
   const leaderColors = leader?.type === "LEADER" && leader.colors.length > 0 ? new Set(leader.colors) : null;
   const counts = new Map<string, number>();
-  for (const e of deck.main) counts.set(e.number, (counts.get(e.number) ?? 0) + e.count);
+  for (const e of deck.main) {
+    if (!Number.isSafeInteger(e.count) || e.count <= 0) {
+      issues.push({ level: "error", message: `${e.number} needs a positive whole number of copies.` });
+      continue;
+    }
+    counts.set(e.number, (counts.get(e.number) ?? 0) + e.count);
+  }
   for (const [num, n] of counts) {
     const c = lookupCard(deck, num);
     if (n > OP_RULES.maxCopies) {

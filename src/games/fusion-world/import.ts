@@ -41,10 +41,11 @@ export function importDecklist(text: string, name: string, id: string): ImportRe
   const main = [] as { number: string; count: number }[];
   for (const e of entries) {
     if (e === leaderEntry) continue;
-    if (leaderEntry && e.number === leaderNum && !e.leader && isLeaderNumber(e.number)) continue;
-    const existing = main.find((m) => m.number === e.number);
-    if (existing) existing.count += e.count;
-    else main.push({ number: e.number, count: e.count });
+    if (e.number === leaderNum || e.leader || isLeaderNumber(e.number)) {
+      warnings.push(`Additional leader ${e.number} on line ${e.line} ignored. Using ${leaderNum}.`);
+      continue;
+    }
+    main.push({ number: e.number, count: e.count });
     if (!lookupCard(undefined, e.number) && !customCards[e.number]) {
       customCards[e.number] = placeholderCard(e.number, e.name);
       placeholders.push(e.number);

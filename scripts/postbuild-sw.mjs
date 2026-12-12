@@ -18,7 +18,8 @@ function walk(dir) {
 }
 
 const files = walk(OUT).filter((f) => !f.endsWith(`${sep}sw.js`) && !f.endsWith(".map") && !f.endsWith(".DS_Store"));
-const hash = createHash("sha256");
+const template = readFileSync("public/sw.js", "utf8");
+const hash = createHash("sha256").update(template);
 const urls = new Set(["/"]);
 for (const f of files.sort()) {
   hash.update(f);
@@ -31,6 +32,6 @@ const version = hash.digest("hex").slice(0, 12);
 const manifest = [...urls].sort();
 
 const swPath = join(OUT, "sw.js");
-const sw = readFileSync(swPath, "utf8").replace("__CACHE_VERSION__", version);
+const sw = template.replace("__CACHE_VERSION__", version);
 writeFileSync(swPath, `self.__PRECACHE_MANIFEST = ${JSON.stringify(manifest)};\n${sw}`);
 console.log(`postbuild-sw: precached ${manifest.length} URLs, cache version ${version}`);

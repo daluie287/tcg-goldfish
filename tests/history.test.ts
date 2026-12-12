@@ -36,3 +36,11 @@ describe("history", () => {
     expect(h.past).toHaveLength(0);
   });
 });
+
+it("keeps the stack bounded for fractional and non-finite limits", () => {
+  let h = createHistory(0, 1.5);
+  for (let i = 1; i <= 5; i++) h = pushHistory(h, i);
+  expect(h.past).toEqual([4]);
+  expect(createHistory(0, NaN).limit).toBe(100);
+  expect(createHistory(0, Infinity).limit).toBe(100);
+});

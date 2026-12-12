@@ -8,24 +8,12 @@ import { Btn, Disclaimer, Toast, TopBar } from "@/components/ui";
 import { canMulligan } from "../engine";
 import { applyMatchAction, createMatch, type FWMatchAction, type FWMatchState, type PlayerId } from "../match";
 import { FW_RULES } from "../rules";
-import { FW_KEYS } from "../storage";
+import { FW_KEYS, isSavedVersus, type SavedVersus } from "../storage";
 import type { FWAction, FWDeck } from "../types";
 import { PlayerBoard } from "./PlayerBoard";
 import { useDecks } from "./useDecks";
 import { useShortcuts } from "@/components/useShortcuts";
 import { useMediaQuery } from "@/components/useMediaQuery";
-
-interface SavedVersus {
-  version: 1;
-  deckIds: Record<PlayerId, string>;
-  first: PlayerId;
-  state: FWMatchState;
-}
-
-const isSavedVersus = (v: unknown): v is SavedVersus => {
-  const o = v as SavedVersus | null;
-  return !!o && o.version === 1 && !!o.state?.players?.P1 && !!o.state?.players?.P2 && o.state.version === 1;
-};
 
 const PLAYERS: PlayerId[] = ["P1", "P2"];
 
@@ -41,6 +29,7 @@ export function VersusGame() {
     createHistory(boot?.state ?? createMatch({ P1: deckOf("P1"), P2: deckOf("P2") }, { first, seed: randomSeed() }), FW_RULES.historyLimit),
   );
   const [view, setView] = useState<PlayerId>(boot?.state.active ?? first);
+  const [game, setGame] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const m = history.present;
   const wide = useMediaQuery("(min-width: 1024px)");
@@ -62,6 +51,7 @@ export function VersusGame() {
   const reset = useCallback(
     (ids = deckIds, f = first) => {
       const match = createMatch({ P1: deckOf("P1", ids), P2: deckOf("P2", ids) }, { first: f, seed: randomSeed() });
+      setGame((n) => n + 1);
       setHistory((h) => resetHistory(h, match));
       setView(f);
     },
@@ -69,7 +59,11 @@ export function VersusGame() {
   );
 
   const playerDispatch = (p: PlayerId) => (a: FWAction) => send({ type: "PLAYER", player: p, action: a });
-  const doUndo = useCallback(() => setHistory((h) => undo(h)), []);
+  const doUndo = useCallback(() => {
+    const previous = history.past.at(-1);
+    if (previous && previous.active !== history.present.active) setView(previous.active);
+    setHistory(undo);
+  }, [history]);
   const clearToast = useCallback(() => setToast(null), []);
 
   useShortcuts({
@@ -94,7 +88,7 @@ export function VersusGame() {
       <main className="mx-auto max-w-[1400px] px-2 pt-2">
         <div className="mb-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
           {PLAYERS.map((p) => (
-            <label key={p} className="flex items-center gap-2 text-sm">
+            <label key={p} className="flex min-w-0 items-center gap-2 text-sm">
               <span className="w-6 font-bold">{p}</span>
               <select
                 className="min-h-11 min-w-0 flex-1 rounded-lg bg-slate-800 px-2"
@@ -165,7 +159,7 @@ export function VersusGame() {
         {wide ? (
           <div className="grid grid-cols-2 gap-3" data-testid="split-board">
             {PLAYERS.map((p) => (
-              <div key={p} className={`min-w-0 rounded-2xl p-1 ${m.active === p && m.started ? "ring-2 ring-orange-500/70" : ""}`}>
+              <div key={`${game}-${p}`} className={`min-w-0 rounded-2xl p-1 ${m.active === p && m.started ? "ring-2 ring-orange-500/70" : ""}`}>
                 <PlayerBoard state={m.players[p]} dispatch={playerDispatch(p)} idPrefix={`${p.toLowerCase()}-`} label={p} active={m.active === p} showMulligan />
               </div>
             ))}
@@ -174,7 +168,7 @@ export function VersusGame() {
           <div data-testid="single-board">
             <OpponentStrip m={m} p={opp(view)} />
             <PlayerBoard
-              key={view}
+              key={`${game}-${view}`}
               state={m.players[view]}
               dispatch={playerDispatch(view)}
               idPrefix={`${view.toLowerCase()}-`}

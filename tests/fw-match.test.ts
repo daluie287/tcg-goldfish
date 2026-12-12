@@ -83,3 +83,23 @@ describe("two-sided match", () => {
     expect(reduceMatch(m, { type: "PLAYER", player: "P1", action: { type: "AWAKEN" } })).toBe(m);
   });
 });
+
+it("rejects nested turn starts and out-of-turn charges and attacks without altering either board", () => {
+  const m = run(make(), { type: "BEGIN" }, { type: "END_TURN" }, { type: "END_TURN" });
+  for (const action of [
+    { type: "START_TURN" }, { type: "LEADER_ATTACK" }, { type: "CHARGE", uid: m.players.P2.hand[0].uid },
+  ] as const) {
+    const r = applyMatchAction(m, { type: "PLAYER", player: "P2", action });
+    expect(r.error).toBeDefined();
+    expect(r.state).toBe(m);
+  }
+});
+
+it("snapshots mutable deck definitions separately for each seat and undo", () => {
+  const card = { ...make().players.P1.cards[decks.P1.leader] };
+  const deck = { ...decks.P1, customCards: { [card.number]: card } };
+  const m = createMatch({ P1: deck, P2: deck }, { first: "P1", seed: 2 });
+  card.power = 1;
+  expect(m.players.P1.cards[card.number].power).toBe(15000);
+  expect(m.players.P2.cards[card.number]).not.toBe(m.players.P1.cards[card.number]);
+});

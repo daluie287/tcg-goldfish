@@ -46,7 +46,7 @@ export function importDecklist(text: string, name: string, id: string): ImportRe
   // Sim exports (OPTCGSim / Egman) list the leader first as "1xOP01-001" with no header:
   // 1 copy first + 51 cards in total ⇒ the first line is the leader.
   const total = entries.reduce((n, e) => n + e.count, 0);
-  if (!leaderEntry && entries.length > 1 && entries[0].count === 1 && total === OP_RULES.deckSize + 1) {
+  if (!leaderEntry && entries.length > 1 && entries[0].count === 1 && !OP_CARD_INDEX[entries[0].number] && total === OP_RULES.deckSize + 1) {
     leaderEntry = entries[0];
   }
   if (!leaderEntry && entries.length > 0) warnings.push("No leader line found — choose a leader in the builder.");
@@ -60,10 +60,11 @@ export function importDecklist(text: string, name: string, id: string): ImportRe
   const main: { number: string; count: number }[] = [];
   for (const e of entries) {
     if (e === leaderEntry) continue;
-    if (leaderEntry && e.number === leaderNum && isLeaderNumber(e.number)) continue;
-    const existing = main.find((m) => m.number === e.number);
-    if (existing) existing.count += e.count;
-    else main.push({ number: e.number, count: e.count });
+    if (e.number === leaderNum || e.leader || isLeaderNumber(e.number)) {
+      warnings.push(`Additional leader ${e.number} on line ${e.line} ignored. Using ${leaderNum}.`);
+      continue;
+    }
+    main.push({ number: e.number, count: e.count });
     if (!lookupCard(undefined, e.number) && !customCards[e.number]) {
       customCards[e.number] = placeholderCard(e.number, e.name);
       placeholders.push(e.number);

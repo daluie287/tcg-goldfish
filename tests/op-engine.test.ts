@@ -406,3 +406,35 @@ describe("purity & undo", () => {
     expect(h.present.mulliganUsed).toBe(false);
   });
 });
+
+it("counts a counter event and its cost once, and rounds required defense to a full counter step", () => {
+  const s = withHand(fresh(), ["ST01-014"]);
+  expect(counterTotal(s, ["t0", "t0"])).toBe(3000);
+  expect(counterEventCost(s, ["t0", "t0"])).toBe(1);
+  expect(battleOutcome(6500, 5000).needed).toBe(2000);
+});
+
+it("rejects invalid counts without moving cards, corrupting DON!! or creating undo steps", () => {
+  const h = createHistory(startTurns(fresh(false), 2));
+  for (const count of [NaN, Infinity, 0, -2, 1.5]) {
+    for (const type of ["DRAW", "ADD_DON", "REST_DON", "UNREST_DON", "RETURN_DON"] as const) {
+      expect(applyWithHistory(h, reduce, { type, count })).toBe(h);
+    }
+    expect(applyWithHistory(h, reduce, { type: "ATTACH_DON", target: "leader", count })).toBe(h);
+  }
+});
+
+it("can replace a character on a full board when playing a life trigger", () => {
+  let s = withHand(startTurns(fresh(false), 1), Array(5).fill("OP01-016"));
+  for (const { uid } of s.hand) s = run(s, { type: "PLAY_CARD", uid });
+  s = run(withLife(s, ["OP01-017"]), { type: "ATTACH_DON", target: "t0" }, { type: "TAKE_LIFE" });
+  expect(reduce(s, { type: "RESOLVE_TRIGGER", choice: "play" })).toBe(s);
+  expect(reduce(s, { type: "RESOLVE_TRIGGER", choice: "play", replaceUid: "bad" })).toBe(s);
+  const result = run(s, { type: "RESOLVE_TRIGGER", choice: "play", replaceUid: "t0" });
+  expect(result.characters).toHaveLength(5);
+  expect(result.characters.at(-1)?.id).toBe("OP01-017");
+  expect(result.trash.at(-1)?.uid).toBe("t0");
+  expect(result.pendingTrigger).toBeNull();
+  expect(result.donRested).toBe(1);
+  expect(donTotal(result)).toBe(10);
+});

@@ -154,7 +154,7 @@ export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = tru
                 small
                 variant="primary"
                 data-testid={t("leader-attack")}
-                disabled={s.leader.rested}
+                disabled={!!attackBlockReason(s, "leader")}
                 title={attackBlockReason(s, "leader") ?? "Rest the leader to attack"}
                 onClick={() => act({ type: "DECLARE_ATTACK", attacker: "leader" })}
               >
@@ -460,7 +460,7 @@ export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = tru
 
       <TrashModal open={trashOpen} onClose={() => setTrashOpen(false)} s={s} dispatch={dispatch} idPrefix={idPrefix} />
       <DeckModal open={deckOpen} onClose={() => setDeckOpen(false)} s={s} dispatch={dispatch} idPrefix={idPrefix} />
-      <TriggerModal s={s} dispatch={dispatch} idPrefix={idPrefix} />
+      <TriggerModal key={s.pendingTrigger?.uid} s={s} dispatch={dispatch} idPrefix={idPrefix} />
     </div>
   );
 }
@@ -650,8 +650,11 @@ function DeckModal({ open, onClose, s, dispatch, idPrefix }: ModalProps) {
 
 /** Opens automatically while a revealed life card with a [Trigger] awaits a decision. */
 function TriggerModal({ s, dispatch, idPrefix }: Omit<ModalProps, "open" | "onClose">) {
+  const [replacement, setReplacement] = useState("");
   const t = s.pendingTrigger;
   const c = t ? cardOf(s, t.id) : undefined;
+  const full = c?.type === "CHARACTER" && s.characters.length >= OP_RULES.maxCharacters;
+  const replaceUid = full ? replacement || s.characters[0].uid : undefined;
   const canPlay = c?.type === "CHARACTER" || c?.type === "STAGE";
   return (
     <Modal open={!!t} onClose={() => dispatch({ type: "RESOLVE_TRIGGER", choice: "hand" })} title="Trigger check" testId={`${idPrefix}trigger-modal`}>
@@ -669,9 +672,18 @@ function TriggerModal({ s, dispatch, idPrefix }: Omit<ModalProps, "open" | "onCl
               <p className="mt-1 text-xs text-slate-400">Revealed from Life. Activate the trigger, or add the card to your hand.</p>
             </div>
           </div>
+          {full && (
+            <label className="text-sm">
+              Trash a character to make room
+              <select className="min-h-11 w-full rounded-lg bg-slate-800 px-2" data-testid={`${idPrefix}trigger-replace`}
+                value={replaceUid} onChange={(e) => setReplacement(e.target.value)}>
+                {s.characters.map((ch) => <option key={ch.uid} value={ch.uid}>{cardOf(s, ch.id).name}</option>)}
+              </select>
+            </label>
+          )}
           <div className="flex flex-wrap gap-2">
             {canPlay ? (
-              <Btn variant="primary" data-testid={`${idPrefix}trigger-play`} onClick={() => dispatch({ type: "RESOLVE_TRIGGER", choice: "play" })}>
+              <Btn variant="primary" data-testid={`${idPrefix}trigger-play`} onClick={() => dispatch({ type: "RESOLVE_TRIGGER", choice: "play", replaceUid })}>
                 Activate: play it
               </Btn>
             ) : null}

@@ -28,7 +28,9 @@ export function leaderLife(leader: Pick<OPCard, "colors" | "life">): number {
 
 /** Custom overrides win over the built-in reference DB. */
 export function lookupCard(deck: Pick<OPDeck, "customCards"> | undefined, number: string): OPCard | undefined {
-  return deck?.customCards?.[number] ?? OP_CARD_INDEX[number];
+  const custom = deck?.customCards;
+  if (custom && Object.hasOwn(custom, number)) return custom[number];
+  return Object.hasOwn(OP_CARD_INDEX, number) ? OP_CARD_INDEX[number] : undefined;
 }
 
 export function resolveCard(deck: Pick<OPDeck, "customCards"> | undefined, number: string): OPCard {
@@ -37,9 +39,11 @@ export function resolveCard(deck: Pick<OPDeck, "customCards"> | undefined, numbe
 
 /** All definitions a deck needs, keyed by number. */
 export function deckCardMap(deck: OPDeck): Record<string, OPCard> {
-  const out: Record<string, OPCard> = {};
-  out[deck.leader] = lookupCard(deck, deck.leader) ?? placeholderLeader(deck.leader);
-  for (const e of deck.main) out[e.number] = resolveCard(deck, e.number);
+  // Snapshot definitions so edits to a deck cannot rewrite either player's history.
+  const out: Record<string, OPCard> = Object.create(null);
+  const copy = (card: OPCard) => ({ ...card, colors: [...card.colors] });
+  out[deck.leader] = copy(lookupCard(deck, deck.leader) ?? placeholderLeader(deck.leader));
+  for (const e of deck.main) out[e.number] = copy(resolveCard(deck, e.number));
   return out;
 }
 

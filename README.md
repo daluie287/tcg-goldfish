@@ -8,7 +8,7 @@ A fast, tactile **mock-hand & self-test ("goldfish") simulator** for trading car
 
 ## Features (Fusion World)
 
-- **Solo Goldfish:** a 6-card opening hand, one mulligan, 8 life cards, a turn-1 draw skip for the player going first, a once-per-turn charge (with an override), an energy marker for the player going second, leader awakening at 4 or fewer life, and draw-on-attack.
+- **Solo Goldfish:** a 6-card opening hand, one mulligan, 8 life cards, no draw or attack on turn 1 for the player going first, a once-per-turn charge (with an override), an energy marker for the player going second, leader awakening at 4 or fewer life, and draw-on-attack.
   - Zones: battle area (rest/untap, buffs), combo area with a **live total-power calculator**, energy (tap to rest or untap, pay N), life, hand, drop area (inspect and recover), and deck (peek top N, search, shuffle).
   - Keyboard shortcuts: **D** draw · **N** next turn · **M** mulligan · **Z** undo · **R** reset. Shortcuts are ignored while you type.
 - **Two-Sided Self-Test:** P1 and P2 each have a fully independent state. You choose who goes first. Desktop shows a split board; on a phone you switch between players with a hot-seat P1/P2 toggle. One combined undo history covers both players.
@@ -43,6 +43,8 @@ A fast, tactile **mock-hand & self-test ("goldfish") simulator** for trading car
 
 > ⚠️ One Piece card numbers are real cards to the best of our knowledge, but the stats, counters, triggers and abbreviated effect text are **reference data for practice**. They may differ from the printed cards or errata, and the sample lists are not tournament-verified. Effects are never automated; resolve them by hand with the board controls.
 
+Both labs model a mulligan as a fresh, independent opening hand after a miss. The turn tables count subsequent draws only once. The simulator deals Life before mulligans and keeps it in place.
+
 ## Run locally
 
 Requires Node 20+ (tested on Node 24).
@@ -59,6 +61,7 @@ npm test             # vitest run (both engines, matches, parsers, hypergeometri
 npm run lint         # eslint
 npm run typecheck    # tsc --noEmit
 npm run build        # static export → out/  + generates the offline precache in out/sw.js
+npm run test:browser # after build, using installed Chrome or CHROME_PATH on port 3281
 ```
 
 ## Build & serve the static site

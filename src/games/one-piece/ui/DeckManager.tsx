@@ -172,7 +172,7 @@ export function DeckManager() {
 
           <div className="mt-2 flex flex-wrap gap-1">
             <Link
-              href="/one-piece/solo/"
+              href={`/one-piece/solo/?deck=${encodeURIComponent(deck.id)}`}
               className="inline-flex min-h-11 items-center rounded-lg bg-sky-600 px-3 text-sm font-semibold"
               onClick={() => decks.setActiveId(deck.id)}
               data-testid="play-deck"
@@ -387,6 +387,10 @@ function CardEditor({
     const number = c.number.trim().toUpperCase();
     if (!number) return setErr("Card number is required.");
     if (!c.name.trim()) return setErr("Name is required.");
+    if (n !== null && (!Number.isSafeInteger(n) || n < 0 || n > 50)) return setErr("Enter a whole number of copies from 0 to 50.");
+    if ([c.cost, c.power, c.life, c.eventCounter].some((v) => v !== undefined && (!Number.isSafeInteger(v) || v < 0))) {
+      return setErr("Card stats must be non-negative whole numbers.");
+    }
     if (c.colors.length === 0) return setErr("Pick at least one colour.");
     const cleaned: OPCard = {
       ...c,

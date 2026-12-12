@@ -4,6 +4,7 @@
  * is correct because every snapshot contains both players.
  */
 import { applyAction, battleOutcome, counterTotal, createInitialState, powerOf, type BattleOutcome } from "./engine";
+import { OP_RULES } from "./rules";
 import type { OPAction, OPDeck, OPPlayerState, OPTarget } from "./types";
 
 export type PlayerId = "P1" | "P2";
@@ -28,6 +29,8 @@ export interface BattleSpec {
   counters: string[];
   /** Rest DON!! for counter Events' costs (default true). */
   payEvents?: boolean;
+  /** Manual card effect allowing attacks against active Characters. */
+  allowActive?: boolean;
 }
 
 export type OPMatchAction =
@@ -70,6 +73,9 @@ export function previewBattle(m: OPMatchState, spec: Pick<BattleSpec, "attacker"
 export function applyMatchAction(m: OPMatchState, a: OPMatchAction): { state: OPMatchState; error?: string } {
   switch (a.type) {
     case "PLAYER": {
+      if (a.action.type === "START_TURN" || a.action.type === "END_TURN") {
+        return { state: m, error: "Use the match controls to advance turns." };
+      }
       const r = applyAction(m.players[a.player], a.action);
       return { state: setPlayer(m, a.player, r.state), error: r.error };
     }
@@ -84,6 +90,7 @@ export function applyMatchAction(m: OPMatchState, a: OPMatchAction): { state: OP
       const passing = m.active;
       const nextActive = other(passing);
       const ended = applyAction(m.players[passing], { type: "END_TURN" });
+      if (ended.error) return { state: m, error: ended.error };
       const started = applyAction(m.players[nextActive], { type: "START_TURN" });
       if (started.error) return { state: m, error: `${nextActive}: ${started.error}` };
       const withTurns = setPlayer(setPlayer(m, passing, ended.state), nextActive, started.state);
@@ -93,6 +100,12 @@ export function applyMatchAction(m: OPMatchState, a: OPMatchAction): { state: OP
       if (!m.started) return { state: m, error: "Begin the match first." };
       const attP = m.active;
       const defP = other(attP);
+      if (m.players[attP].pendingTrigger || m.players[defP].pendingTrigger) {
+        return { state: m, error: "Resolve the revealed trigger first." };
+      }
+      if (!a.allowActive && m.players[defP].characters.some((c) => c.uid === a.defender && !c.rested)) {
+        return { state: m, error: "Only rested Characters can be attacked without a card effect." };
+      }
       const preview = previewBattle(m, a);
       if (!preview) return { state: m, error: "Attacker or defender not found." };
       const declared = applyAction(m.players[attP], { type: "DECLARE_ATTACK", attacker: a.attacker });
@@ -116,7 +129,7 @@ export function applyMatchAction(m: OPMatchState, a: OPMatchAction): { state: OP
       } else {
         summary += " — blocked.";
       }
-      const attState = { ...declared.state, log: [...declared.state.log, summary] };
+      const attState = { ...declared.state, log: [...declared.state.log, summary].slice(-OP_RULES.logLimit) };
       return { state: setPlayer(setPlayer(m, attP, attState), defP, def) };
     }
     default:

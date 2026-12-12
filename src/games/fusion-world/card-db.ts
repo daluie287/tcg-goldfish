@@ -27,7 +27,9 @@ export function placeholderLeader(number: string, name?: string): FWCard {
 
 /** Custom overrides win over the built-in reference DB. */
 export function lookupCard(deck: Pick<FWDeck, "customCards"> | undefined, number: string): FWCard | undefined {
-  return deck?.customCards?.[number] ?? FW_CARD_INDEX[number];
+  const custom = deck?.customCards;
+  if (custom && Object.hasOwn(custom, number)) return custom[number];
+  return Object.hasOwn(FW_CARD_INDEX, number) ? FW_CARD_INDEX[number] : undefined;
 }
 
 export function resolveCard(deck: Pick<FWDeck, "customCards"> | undefined, number: string): FWCard {
@@ -36,10 +38,11 @@ export function resolveCard(deck: Pick<FWDeck, "customCards"> | undefined, numbe
 
 /** All definitions a deck needs, keyed by number. */
 export function deckCardMap(deck: FWDeck): Record<string, FWCard> {
-  const out: Record<string, FWCard> = {};
-  const leader = lookupCard(deck, deck.leader) ?? placeholderLeader(deck.leader);
-  out[deck.leader] = leader;
-  for (const e of deck.main) out[e.number] = resolveCard(deck, e.number);
+  // Snapshot definitions so edits to a deck cannot rewrite either player's history.
+  const out: Record<string, FWCard> = Object.create(null);
+  const copy = (card: FWCard) => ({ ...card });
+  out[deck.leader] = copy(lookupCard(deck, deck.leader) ?? placeholderLeader(deck.leader));
+  for (const e of deck.main) out[e.number] = copy(resolveCard(deck, e.number));
   return out;
 }
 

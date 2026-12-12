@@ -11,29 +11,11 @@ import { counterValue } from "../card-db";
 import { attackBlockReason, canMulligan, cardOf, counterEventCost, powerOf } from "../engine";
 import { applyMatchAction, createMatch, other, previewBattle, type OPMatchAction, type OPMatchState, type PlayerId } from "../match";
 import { OP_RULES } from "../rules";
-import { OP_KEYS } from "../storage";
+import { OP_KEYS, isSavedVersus, type SavedVersus } from "../storage";
 import type { OPAction, OPDeck, OPTarget } from "../types";
 import { k } from "./CardTile";
 import { OPBoard, Zone } from "./OPBoard";
 import { useDecks } from "./useDecks";
-
-interface SavedVersus {
-  version: 1;
-  deckIds: Record<PlayerId, string>;
-  first: PlayerId;
-  state: OPMatchState;
-}
-
-const isSavedVersus = (v: unknown): v is SavedVersus => {
-  const o = v as SavedVersus | null;
-  return (
-    !!o &&
-    o.version === 1 &&
-    o.state?.version === 1 &&
-    typeof o.state.players?.P1?.donDeck === "number" &&
-    typeof o.state.players?.P2?.donDeck === "number"
-  );
-};
 
 const PLAYERS: PlayerId[] = ["P1", "P2"];
 
@@ -46,9 +28,12 @@ export function VersusGame() {
   const [history, setHistory] = useState<History<OPMatchState>>(() =>
     createHistory(boot?.state ?? createMatch({ P1: deckOf("P1"), P2: deckOf("P2") }, { first, seed: randomSeed() }), OP_RULES.historyLimit),
   );
-  const [view, setView] = useState<PlayerId>(boot?.state.active ?? first);
+  const [perspective, setView] = useState<PlayerId>(boot?.state.active ?? first);
+  const [game, setGame] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const m = history.present;
+  // The defender's trigger modal must also mount on a single-board screen.
+  const view = PLAYERS.find((p) => m.players[p].pendingTrigger) ?? perspective;
   const wide = useMediaQuery("(min-width: 1024px)");
 
   useEffect(() => {
@@ -68,6 +53,7 @@ export function VersusGame() {
   const reset = useCallback(
     (ids = deckIds, f = first) => {
       const match = createMatch({ P1: deckOf("P1", ids), P2: deckOf("P2", ids) }, { first: f, seed: randomSeed() });
+      setGame((n) => n + 1);
       setHistory((h) => resetHistory(h, match));
       setView(f);
     },
@@ -75,7 +61,11 @@ export function VersusGame() {
   );
 
   const playerDispatch = (p: PlayerId) => (a: OPAction) => send({ type: "PLAYER", player: p, action: a });
-  const doUndo = useCallback(() => setHistory((h) => undo(h)), []);
+  const doUndo = useCallback(() => {
+    const previous = history.past.at(-1);
+    if (previous && previous.active !== history.present.active) setView(previous.active);
+    setHistory(undo);
+  }, [history]);
   const clearToast = useCallback(() => setToast(null), []);
 
   useShortcuts({
@@ -100,7 +90,7 @@ export function VersusGame() {
       <main className="mx-auto max-w-[1400px] px-2 pt-2">
         <div className="mb-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
           {PLAYERS.map((p) => (
-            <label key={p} className="flex items-center gap-2 text-sm">
+            <label key={p} className="flex min-w-0 items-center gap-2 text-sm">
               <span className="w-6 font-bold">{p}</span>
               <select
                 className="min-h-11 min-w-0 flex-1 rounded-lg bg-slate-800 px-2"
@@ -169,12 +159,12 @@ export function VersusGame() {
           )}
         </div>
 
-        {m.started && <MatchBattle m={m} send={send} />}
+        {m.started && <MatchBattle key={m.active} m={m} send={send} />}
 
         {wide ? (
           <div className="grid grid-cols-2 gap-3" data-testid="split-board">
             {PLAYERS.map((p) => (
-              <div key={p} className={`min-w-0 rounded-2xl p-1 ${m.active === p && m.started ? "ring-2 ring-sky-500/70" : ""}`}>
+              <div key={`${game}-${p}`} className={`min-w-0 rounded-2xl p-1 ${m.active === p && m.started ? "ring-2 ring-sky-500/70" : ""}`}>
                 <OPBoard state={m.players[p]} dispatch={playerDispatch(p)} idPrefix={`${p.toLowerCase()}-`} label={p} active={m.active === p} showMulligan />
               </div>
             ))}
@@ -182,7 +172,7 @@ export function VersusGame() {
         ) : (
           <div data-testid="single-board">
             <OpponentStrip m={m} p={other(view)} />
-            <OPBoard key={view} state={m.players[view]} dispatch={playerDispatch(view)} idPrefix={`${view.toLowerCase()}-`} label={view} active={m.active === view} showMulligan />
+            <OPBoard key={`${game}-${view}`} state={m.players[view]} dispatch={playerDispatch(view)} idPrefix={`${view.toLowerCase()}-`} label={view} active={m.active === view} showMulligan />
           </div>
         )}
         <div className="mt-3">
@@ -223,13 +213,15 @@ function MatchBattle({ m, send }: { m: OPMatchState; send: (a: OPMatchAction) =>
   const [attacker, setAttacker] = useState<OPTarget>("leader");
   const [defender, setDefender] = useState<OPTarget>("leader");
   const [counters, setCounters] = useState<string[]>([]);
+  const [allowActive, setAllowActive] = useState(false);
   const [payEvents, setPayEvents] = useState(true);
 
   const a = attacker === "leader" || att.characters.some((c) => c.uid === attacker) ? attacker : "leader";
   const d = defender === "leader" || def.characters.some((c) => c.uid === defender) ? defender : "leader";
   const cs = counters.filter((uid) => def.hand.some((c) => c.uid === uid));
   const preview = previewBattle(m, { attacker: a, defender: d, counters: cs });
-  const why = attackBlockReason(att, a);
+  const activeTarget = def.characters.some((c) => c.uid === d && !c.rested);
+  const why = attackBlockReason(att, a) ?? (activeTarget && !allowActive ? "Choose a rested character or the leader." : null);
   const options = def.hand.filter((c) => counterValue(cardOf(def, c.id)) > 0);
   const eventCost = counterEventCost(def, cs);
   const label = (s: typeof att, tgt: OPTarget, ownersTurn: boolean) => {
@@ -243,7 +235,12 @@ function MatchBattle({ m, send }: { m: OPMatchState; send: (a: OPMatchAction) =>
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="text-xs text-slate-400">
             {attP} attacker
-            <select className="min-h-11 w-full rounded-lg bg-slate-800 px-2 text-sm text-slate-100" data-testid="battle-attacker" value={a} onChange={(e) => setAttacker(e.target.value)}>
+            <select className="min-h-11 w-full rounded-lg bg-slate-800 px-2 text-sm text-slate-100" data-testid="battle-attacker" value={a}
+              onChange={(e) => {
+                setAttacker(e.target.value);
+                setAllowActive(false);
+              }}
+            >
               {["leader", ...att.characters.map((c) => c.uid)].map((tgt) => (
                 <option key={tgt} value={tgt}>
                   {label(att, tgt, true)}
@@ -253,15 +250,26 @@ function MatchBattle({ m, send }: { m: OPMatchState; send: (a: OPMatchAction) =>
           </label>
           <label className="text-xs text-slate-400">
             {defP} defender
-            <select className="min-h-11 w-full rounded-lg bg-slate-800 px-2 text-sm text-slate-100" data-testid="battle-defender" value={d} onChange={(e) => setDefender(e.target.value)}>
+            <select className="min-h-11 w-full rounded-lg bg-slate-800 px-2 text-sm text-slate-100" data-testid="battle-defender" value={d}
+              onChange={(e) => {
+                setDefender(e.target.value);
+                setAllowActive(false);
+              }}
+            >
               {["leader", ...def.characters.map((c) => c.uid)].map((tgt) => (
                 <option key={tgt} value={tgt}>
-                  {label(def, tgt, false)}
+                  {label(def, tgt, false)}{def.characters.some((c) => c.uid === tgt && !c.rested) ? " · active" : ""}
                 </option>
               ))}
             </select>
           </label>
         </div>
+        {activeTarget && (
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" checked={allowActive} onChange={(e) => setAllowActive(e.target.checked)} />
+            A card effect allows attacking this active character
+          </label>
+        )}
         <div className="mt-2 flex flex-wrap gap-1">
           <span className="w-full text-xs text-slate-400">{defP} counters from hand:</span>
           {options.length === 0 && <span className="text-xs text-slate-500">None.</span>}
@@ -310,7 +318,8 @@ function MatchBattle({ m, send }: { m: OPMatchState; send: (a: OPMatchAction) =>
               disabled={!!why}
               title={why ?? "Rest attacker, discard counters, apply the result"}
               onClick={() => {
-                send({ type: "BATTLE", attacker: a, defender: d, counters: cs, payEvents });
+                send({ type: "BATTLE", attacker: a, defender: d, counters: cs, payEvents, allowActive });
+                setAllowActive(false);
                 setCounters([]);
               }}
             >

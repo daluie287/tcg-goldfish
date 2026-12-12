@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { canUndo, createHistory, pushHistory, resetHistory, undo, type History } from "@/core/history";
 import { randomSeed } from "@/core/rng";
@@ -8,31 +9,10 @@ import { Btn, Disclaimer, Toast, TopBar } from "@/components/ui";
 import { useShortcuts } from "@/components/useShortcuts";
 import { applyAction, canMulligan, createInitialState } from "../engine";
 import { OP_RULES } from "../rules";
-import { OP_KEYS } from "../storage";
+import { OP_KEYS, isSavedSolo, type SavedSolo } from "../storage";
 import type { OPAction, OPDeck, OPPlayerState } from "../types";
 import { OPBoard } from "./OPBoard";
 import { useDecks } from "./useDecks";
-
-interface SavedSolo {
-  version: 1;
-  deckId: string;
-  goingFirst: boolean;
-  state: OPPlayerState;
-}
-
-const isSavedSolo = (v: unknown): v is SavedSolo => {
-  const o = v as SavedSolo | null;
-  return (
-    !!o &&
-    o.version === 1 &&
-    typeof o.deckId === "string" &&
-    !!o.state &&
-    o.state.version === 1 &&
-    Array.isArray(o.state.hand) &&
-    Array.isArray(o.state.characters) &&
-    typeof o.state.donDeck === "number"
-  );
-};
 
 function newGame(deck: OPDeck, goingFirst: boolean): OPPlayerState {
   return createInitialState(deck, { seed: randomSeed(), goingFirst });
@@ -40,12 +20,19 @@ function newGame(deck: OPDeck, goingFirst: boolean): OPPlayerState {
 
 export function SoloGame() {
   const decks = useDecks();
-  const [boot] = useState(() => loadJson<SavedSolo | null>(OP_KEYS.solo, null, isSavedSolo));
-  const [deckId, setDeckId] = useState(boot?.deckId ?? decks.activeId);
+  const params = useSearchParams();
+  const [requested] = useState(() => decks.byId(params.get("deck") ?? ""));
+  const [boot] = useState(() => requested ? null : loadJson<SavedSolo | null>(OP_KEYS.solo, null, isSavedSolo));
+  const [deckId, setDeckId] = useState(requested?.id ?? boot?.deckId ?? decks.activeId);
+  useEffect(() => {
+    // Consume the builder's explicit new game request once. Reloads resume play.
+    if (requested) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [requested]);
   const [goingFirst, setGoingFirst] = useState(boot?.goingFirst ?? true);
   const [history, setHistory] = useState<History<OPPlayerState>>(() =>
     createHistory(boot?.state ?? newGame(decks.byId(deckId) ?? decks.active, goingFirst), OP_RULES.historyLimit),
   );
+  const [game, setGame] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const s = history.present;
 
@@ -65,7 +52,9 @@ export function SoloGame() {
   const reset = useCallback(
     (nextDeckId = deckId, first = goingFirst) => {
       const deck = decks.byId(nextDeckId) ?? decks.active;
-      setHistory((h) => resetHistory(h, newGame(deck, first)));
+      const fresh = newGame(deck, first);
+      setGame((n) => n + 1);
+      setHistory((h) => resetHistory(h, fresh));
     },
     [deckId, goingFirst, decks],
   );
@@ -136,7 +125,7 @@ export function SoloGame() {
           </span>
           <span className="hidden text-xs text-slate-500 sm:inline">Keys: D draw · N next turn · M mulligan · Z undo · R reset</span>
         </div>
-        <OPBoard state={s} dispatch={dispatch} />
+        <OPBoard key={game} state={s} dispatch={dispatch} />
         <div className="mt-3">
           <Disclaimer />
         </div>

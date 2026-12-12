@@ -1,3 +1,4 @@
+import { validateDeck } from "@/games/one-piece/validate";
 import { describe, expect, it } from "vitest";
 import { OP_CARD_NUMBER, exportDecklist, importDecklist, normaliseOPDecklist, parseOPDecklist } from "@/games/one-piece/import";
 import { OP_SAMPLE_DECKS } from "@/games/one-piece/decks";
@@ -98,4 +99,18 @@ describe("error hint", () => {
   it("uses a One Piece example number", () => {
     expect(parseOPDecklist("junk").errors[0].message).toMatch(/OP01-016/);
   });
+});
+
+it("preserves illegal merged counts for validation and keeps extra leaders out", () => {
+  const r = importDecklist("Leader: 1xOP99-001\r\nOP99-010x4\r\nOP99-010_p1 x1\r\nLeader: OP99-002", "", "d");
+  expect(r.deck.leader).toBe("OP99-001");
+  expect(r.deck.main).toEqual([{ number: "OP99-010", count: 5 }]);
+  expect(r.warnings.join()).toContain("OP99-002");
+  expect(validateDeck(r.deck).issues.some((i) => i.level === "error" && i.message.includes("5 copies"))).toBe(true);
+});
+
+it("never infers a known character as leader just because the list has 51 cards", () => {
+  const r = importDecklist("1xOP01-016\n50xOP99-010", "", "d");
+  expect(r.deck.leader).toBe("");
+  expect(deckSize(r.deck)).toBe(51);
 });

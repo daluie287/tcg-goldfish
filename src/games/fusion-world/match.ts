@@ -47,6 +47,12 @@ function setPlayer(m: FWMatchState, p: PlayerId, next: FWPlayerState): FWMatchSt
 export function applyMatchAction(m: FWMatchState, a: FWMatchAction): { state: FWMatchState; error?: string } {
   switch (a.type) {
     case "PLAYER": {
+      if (a.action.type === "START_TURN") {
+        return { state: m, error: "Use the match controls to advance turns." };
+      }
+      if (a.player !== m.active && (a.action.type === "LEADER_ATTACK" || a.action.type === "CHARGE")) {
+        return { state: m, error: "Only the active player can attack or charge." };
+      }
       const r = applyAction(m.players[a.player], a.action);
       return { state: setPlayer(m, a.player, r.state), error: r.error };
     }

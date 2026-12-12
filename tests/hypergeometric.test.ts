@@ -53,7 +53,7 @@ describe("hypergeometric", () => {
     expect(pByTurn(50, 4, 1, 1, { openingHand: 6, onThePlay: true })).toBeCloseTo(pAtLeast(50, 4, 6, 1), 12);
     expect(pByTurn(50, 4, 1, 3, { openingHand: 6, onThePlay: false })).toBeCloseTo(pAtLeast(50, 4, 9, 1), 12);
     expect(pByTurn(50, 4, 1, 3, { openingHand: 6, onThePlay: false, mulligan: true })).toBeCloseTo(
-      pAtLeastWithMulligan(50, 4, 9, 1),
+      1 - pmf(50, 4, 6, 0) * pmf(50, 4, 9, 0),
       12,
     );
   });
@@ -66,4 +66,31 @@ describe("hypergeometric", () => {
     }
     expect(prev).toBe(1);
   });
+});
+
+it("mulligans only the opening hand, including when k exceeds the opening size", () => {
+  const opts = { openingHand: 1, onThePlay: false, mulligan: true };
+  expect(pByTurn(4, 1, 1, 1, opts)).toBe(0.25 + 0.75 * 0.5);
+  expect(pByTurn(4, 2, 2, 1, opts)).toBeCloseTo(1 / 6, 15);
+});
+
+it("handles fractional thresholds and empty support without calling binom with fractions", () => {
+  expect(pmf(5, 2, 2, 1.2)).toBe(0);
+  expect(pAtLeast(5, 2, 2, 1.2)).toBe(0.1);
+  expect(pAtLeast(5, 2, 2, NaN)).toBe(0);
+  expect(pmf(0, 0, 0, 0)).toBe(1);
+  expect(pAtLeast(10, 8, 7, 5)).toBe(1);
+  expect(pAtLeast(10, 8, NaN, 1)).toBe(0);
+});
+
+it("preserves small nonzero probabilities and handles binomials larger than a double", () => {
+  const p = 1 / Number(binom(100, 50));
+  expect(pmf(100, 50, 50, 50)).toBe(p);
+  expect(pAtLeastWithMulligan(100, 50, 50, 50)).toBe(2 * p);
+  expect(pAtLeast(2000, 1, 1000, 1)).toBeCloseTo(0.5, 14);
+});
+
+it("counts extra cards each turn and keeps the first-player skip", () => {
+  expect(cardsSeenByTurn(3, { openingHand: 5, extraCards: 2, onThePlay: true })).toBe(13);
+  expect(cardsSeenByTurn(3, { openingHand: 5, extraCards: 2, onThePlay: false })).toBe(14);
 });

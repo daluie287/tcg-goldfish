@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OP_SAMPLE_DECKS } from "@/games/one-piece/decks";
 import { OP_CARDS, OP_CARD_INDEX } from "@/games/one-piece/cards";
-import { deckSize, leaderLife } from "@/games/one-piece/card-db";
+import { deckCardMap, deckSize, leaderLife } from "@/games/one-piece/card-db";
 import { validateDeck } from "@/games/one-piece/validate";
 import { counterDistribution, costCurve, successCount, totalCounterValue } from "@/games/one-piece/lab";
 import { onePiece, onePieceEngine } from "@/games/one-piece";
@@ -116,4 +116,22 @@ describe("5-card opening hand odds", () => {
     const play = [1, 2, 3, 4, 5].map((t) => pByTurn(N, 8, 1, t, { openingHand: 5, onThePlay: true }));
     for (let i = 1; i < play.length; i++) expect(play[i]).toBeGreaterThan(play[i - 1]);
   });
+});
+
+it("rejects fractional or negative counts even if the deck size still reads 50", () => {
+  const deck = OP_SAMPLE_DECKS[0];
+  const entry = deck.main[0];
+  for (const counts of [[-1, entry.count], [0.5, entry.count - 0.5]]) {
+    const main = [...deck.main.slice(1), ...counts.map((count) => ({ ...entry, count }))];
+    expect(deckSize({ main })).toBe(50);
+    expect(validateDeck({ ...deck, main }).legal).toBe(false);
+  }
+});
+
+it("uses placeholders when saved card IDs collide with inherited property names", () => {
+  const deck = { ...OP_SAMPLE_DECKS[0], leader: "constructor", main: [{ number: "__proto__", count: 1 }] };
+  const cards = deckCardMap(deck);
+  expect(cards["constructor"]).toMatchObject({ type: "LEADER", placeholder: true });
+  expect(Object.hasOwn(cards, "__proto__")).toBe(true);
+  expect(cards["__proto__"].placeholder).toBe(true);
 });

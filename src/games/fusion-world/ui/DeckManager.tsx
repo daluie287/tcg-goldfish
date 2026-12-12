@@ -88,7 +88,7 @@ export function DeckManager() {
     <div className="min-h-dvh pb-10">
       <TopBar title="Decks & Import" />
       <main className="mx-auto grid max-w-6xl gap-3 px-2 pt-2 lg:grid-cols-[280px_1fr]">
-        <aside className="flex flex-col gap-2">
+        <aside className="flex min-w-0 flex-col gap-2">
           <h2 className="text-sm font-bold uppercase text-slate-400">Your decks</h2>
           <ul className="flex flex-col gap-1" data-testid="deck-list">
             {decks.all.map((d) => (
@@ -173,7 +173,7 @@ export function DeckManager() {
           {deck.notes && <p className="mt-1 text-sm text-slate-400">{deck.notes}</p>}
 
           <div className="mt-2 flex flex-wrap gap-1">
-            <Link href="/fusion-world/solo/" className="inline-flex min-h-11 items-center rounded-lg bg-orange-500 px-3 text-sm font-semibold" onClick={() => decks.setActiveId(deck.id)} data-testid="play-deck">
+            <Link href={`/fusion-world/solo/?deck=${encodeURIComponent(deck.id)}`} className="inline-flex min-h-11 items-center rounded-lg bg-orange-500 px-3 text-sm font-semibold" onClick={() => decks.setActiveId(deck.id)} data-testid="play-deck">
               Goldfish this deck
             </Link>
             <Btn onClick={duplicate} data-testid="duplicate-deck">
@@ -370,6 +370,10 @@ function CardEditor({
     const number = c.number.trim().toUpperCase();
     if (!number) return setErr("Card number is required.");
     if (!c.name.trim()) return setErr("Name is required.");
+    if (n !== null && (!Number.isSafeInteger(n) || n < 0 || n > 50)) return setErr("Enter a whole number of copies from 0 to 50.");
+    if ([c.cost, c.power, c.awakenedPower].some((v) => v !== undefined && (!Number.isSafeInteger(v) || v < 0))) {
+      return setErr("Card stats must be non-negative whole numbers.");
+    }
     onSave({ ...c, number, name: c.name.trim() }, c.type === "LEADER" ? null : n);
   };
 

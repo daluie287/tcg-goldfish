@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FW_SAMPLE_DECKS } from "@/games/fusion-world/decks";
 import { FW_CARDS, FW_CARD_INDEX } from "@/games/fusion-world/cards";
-import { deckSize } from "@/games/fusion-world/card-db";
+import { deckCardMap, deckSize } from "@/games/fusion-world/card-db";
 import { validateDeck } from "@/games/fusion-world/validate";
 import { comboDistribution, costCurve, successCount } from "@/games/fusion-world/lab";
 import type { FWDeck } from "@/games/fusion-world/types";
@@ -65,4 +65,22 @@ describe("lab stats", () => {
     expect(successCount(d, { kind: "combo", min: 10000 })).toBe(comboDistribution(d)[2].count);
     expect(successCount(d, { kind: "type", type: "EXTRA" })).toBe(10);
   });
+});
+
+it("rejects fractional or negative counts even if the deck size still reads 50", () => {
+  const deck = FW_SAMPLE_DECKS[0];
+  const entry = deck.main[0];
+  for (const counts of [[-1, entry.count], [0.5, entry.count - 0.5]]) {
+    const main = [...deck.main.slice(1), ...counts.map((count) => ({ ...entry, count }))];
+    expect(deckSize({ main })).toBe(50);
+    expect(validateDeck({ ...deck, main }).legal).toBe(false);
+  }
+});
+
+it("uses placeholders when saved card IDs collide with inherited property names", () => {
+  const deck = { ...FW_SAMPLE_DECKS[0], leader: "constructor", main: [{ number: "__proto__", count: 1 }] };
+  const cards = deckCardMap(deck);
+  expect(cards["constructor"]).toMatchObject({ type: "LEADER", placeholder: true });
+  expect(Object.hasOwn(cards, "__proto__")).toBe(true);
+  expect(cards["__proto__"].placeholder).toBe(true);
 });

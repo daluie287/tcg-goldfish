@@ -19,7 +19,13 @@ export function validateDeck(deck: FWDeck): ValidationResult {
   }
 
   const counts = new Map<string, number>();
-  for (const e of deck.main) counts.set(e.number, (counts.get(e.number) ?? 0) + e.count);
+  for (const e of deck.main) {
+    if (!Number.isSafeInteger(e.count) || e.count <= 0) {
+      issues.push({ level: "error", message: `${e.number} needs a positive whole number of copies.` });
+      continue;
+    }
+    counts.set(e.number, (counts.get(e.number) ?? 0) + e.count);
+  }
   for (const [num, n] of counts) {
     const c = lookupCard(deck, num);
     if (n > FW_RULES.maxCopies) {

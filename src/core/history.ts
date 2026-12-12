@@ -11,7 +11,7 @@ export interface History<S> {
 export const DEFAULT_HISTORY_LIMIT = 100;
 
 export function createHistory<S>(present: S, limit = DEFAULT_HISTORY_LIMIT): History<S> {
-  return { past: [], present, limit: Math.max(1, limit) };
+  return { past: [], present, limit: Number.isFinite(limit) ? Math.max(1, Math.floor(limit)) : DEFAULT_HISTORY_LIMIT };
 }
 
 export function pushHistory<S>(h: History<S>, next: S): History<S> {

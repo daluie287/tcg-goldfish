@@ -39,7 +39,7 @@ export interface ParserOptions {
 
 const COMMENT = /^\s*(#|\/\/|--|;)/;
 const SECTION = /^\s*(?:\/\/\s*)?(leader|leaders|main(?:\s*deck)?|deck|battle(?:\s*cards?)?|extra(?:\s*cards?)?|side(?:\s*deck)?|don!*(?:\s*deck)?)\s*(?:\(\s*\d+\s*\))?\s*:?\s*$/i;
-const LEADER_PREFIX = /^\s*leader\s*[:\-–]\s*/i;
+const LEADER_PREFIX = /^leader(?:\s*[:–-]\s*|\s+)/i;
 
 function cleanName(s: string): string | undefined {
   const name = s
@@ -60,20 +60,20 @@ export function parseDecklist(text: string, opts: ParserOptions): ParseResult {
   const numberRe = new RegExp(`(?<![A-Za-z0-9])(${opts.cardNumber.source})(?:_[A-Za-z0-9]+)?(?![A-Za-z0-9-])`, "i");
   const entries: ParsedEntry[] = [];
   const errors: ParseError[] = [];
+  const counts = new Map<string, number>();
   let section: "leader" | "main" = "main";
 
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   lines.forEach((rawLine, idx) => {
     const lineNo = idx + 1;
     const raw = rawLine.replace(/\t/g, " ").trim();
-    if (raw === "" || COMMENT.test(raw)) return;
-
-    const sec = SECTION.exec(raw);
+    const sec = SECTION.exec(raw.replace(/^\[(.+)\]$/, "$1"));
     if (sec) {
       section = /^leader/i.test(sec[1]) ? "leader" : "main";
       return;
     }
 
+    if (raw === "" || COMMENT.test(raw)) return;
     let body = raw;
     let leader = section === "leader";
     if (LEADER_PREFIX.test(body)) {
@@ -86,6 +86,8 @@ export function parseDecklist(text: string, opts: ParserOptions): ParseResult {
       body = body.replace(/[([]\s*leader\s*[)\]]/gi, " ");
     }
 
+    // Separate adjacent multipliers before checking card-number boundaries.
+    body = body.trim().replace(/^(\d+\s*[x×])(?=[a-z])/i, "$1 ").replace(/(\d|[)\]])([x×]\s*\d+)$/i, "$1 $2");
     const m = numberRe.exec(body);
     if (!m) {
       errors.push({ line: lineNo, raw, message: `No card number found (expected e.g. ${opts.example ?? "FB01-001"})` });
@@ -94,6 +96,14 @@ export function parseDecklist(text: string, opts: ParserOptions): ParseResult {
     const number = normaliseCardNumber(m[1]);
     let rest = (body.slice(0, m.index) + " \u0000 " + body.slice(m.index + m[0].length)).trim();
 
+    if (numberRe.test(rest)) {
+      errors.push({ line: lineNo, raw, message: "Expected one card number per line." });
+      return;
+    }
+    if (/^(?:[x×]\s*)?(?:-\d|\d+\.\d)/i.test(rest) || /\s[x×]\s*(?:-\d+|\d+\.\d+)$/i.test(rest)) {
+      errors.push({ line: lineNo, raw, message: "Invalid count. Use a positive whole number." });
+      return;
+    }
     let count: number | undefined;
     // leading count: "4x", "4 x", "4", "x4", "4×"
     const lead = /^(?:[xX×]\s*)?(\d+)\s*[xX×]?(?=\s|$)/.exec(rest);
@@ -116,12 +126,18 @@ export function parseDecklist(text: string, opts: ParserOptions): ParseResult {
       errors.push({ line: lineNo, raw, message: `Invalid count "${count}"` });
       return;
     }
-    if (count > maxCount) {
-      errors.push({ line: lineNo, raw, message: `Count ${count} is too large (max ${maxCount})` });
+    // The same import limit must hold after merging duplicates and alt arts.
+    const key = `${leader ? "L" : "M"}:${number}`;
+    const combined = (counts.get(key) ?? 0) + count;
+    if (combined > maxCount) {
+      errors.push({ line: lineNo, raw, message: `Count ${combined} is too large (max ${maxCount})` });
       return;
     }
+    counts.set(key, combined);
     const name = cleanName(rest.replace("\u0000", " "));
     entries.push({ number, count, name, leader, line: lineNo, raw });
+    // A leader header can be followed by a main list without its own header.
+    section = "main";
   });
 
   return { entries, errors };

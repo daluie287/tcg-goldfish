@@ -139,7 +139,7 @@ export function powerOf(s: OPPlayerState, target: OPTarget, ownersTurn: boolean 
 
 /** Sum of counter values for the given hand uids (unknown/non-hand uids count 0). */
 export function counterTotal(s: OPPlayerState, uids: readonly string[]): number {
-  return uids.reduce((n, uid) => {
+  return [...new Set(uids)].reduce((n, uid) => {
     const inst = s.hand.find((c) => c.uid === uid);
     return inst ? n + counterValue(cardOf(s, inst.id)) : n;
   }, 0);
@@ -147,7 +147,7 @@ export function counterTotal(s: OPPlayerState, uids: readonly string[]): number 
 
 /** DON!! cost of the counter Events among the given hand uids. */
 export function counterEventCost(s: OPPlayerState, uids: readonly string[]): number {
-  return uids.reduce((n, uid) => {
+  return [...new Set(uids)].reduce((n, uid) => {
     const inst = s.hand.find((c) => c.uid === uid);
     const c = inst && cardOf(s, inst.id);
     return c && c.type === "EVENT" ? n + c.cost : n;
@@ -166,7 +166,7 @@ export interface BattleOutcome {
 export function battleOutcome(attackPower: number, defensePower: number): BattleOutcome {
   const success = attackPower >= defensePower;
   // Power moves in 1000 steps, so the defender needs to exceed the attacker by one step.
-  return { attackPower, defensePower, success, needed: success ? attackPower - defensePower + 1000 : 0 };
+  return { attackPower, defensePower, success, needed: success ? (Math.floor((attackPower - defensePower) / 1000) + 1) * 1000 : 0 };
 }
 
 /** Why `attacker` cannot attack right now, or null if it can. */
@@ -192,7 +192,6 @@ function withLog(s: OPPlayerState, msg: string): OPPlayerState {
 
 const ok = (state: OPPlayerState): ActionResult => ({ state });
 const fail = (state: OPPlayerState, error: string): ActionResult => ({ state, error });
-const posInt = (n: number | undefined, dflt = 1) => Math.max(1, Math.floor(n ?? dflt));
 const name = (s: OPPlayerState, c: CardInstance) => cardOf(s, c.id).name;
 
 function drawN(s: OPPlayerState, n: number, reason = "Draw"): OPPlayerState {
@@ -265,7 +264,7 @@ function targetName(s: OPPlayerState, target: OPTarget): string {
   return ch ? name(s, ch) : "?";
 }
 
-function resolveTrigger(s: OPPlayerState, choice: TriggerChoice): ActionResult {
+function resolveTrigger(s: OPPlayerState, choice: TriggerChoice, replaceUid?: string): ActionResult {
   const t = s.pendingTrigger;
   if (!t) return fail(s, "No trigger to resolve.");
   const c = cardOf(s, t.id);
@@ -277,7 +276,13 @@ function resolveTrigger(s: OPPlayerState, choice: TriggerChoice): ActionResult {
       return ok(withLog({ ...cleared, trash: [...s.trash, plain(t)] }, `Trigger activated: ${c.name} → trash. Resolve: ${c.trigger ?? "(no text)"}`));
     case "play": {
       if (c.type !== "CHARACTER" && c.type !== "STAGE") return fail(s, "Only Characters or Stages can be played from a trigger.");
-      const r = addTo(cleared, c.type === "CHARACTER" ? "characters" : "stage", t, "top");
+      let next = cleared;
+      if (c.type === "CHARACTER" && s.characters.length >= OP_RULES.maxCharacters && replaceUid) {
+        const removed = moveCard(cleared, replaceUid, "characters", "trash");
+        if (removed.error) return fail(s, removed.error);
+        next = removed.state;
+      }
+      const r = addTo(next, c.type === "CHARACTER" ? "characters" : "stage", t, "top");
       if (r.error) return fail(s, r.error);
       return ok(withLog(r.state, `Trigger activated: played ${c.name} from Life.`));
     }
@@ -286,9 +291,16 @@ function resolveTrigger(s: OPPlayerState, choice: TriggerChoice): ActionResult {
 
 // ── reducer ───────────────────────────────────────────────────────────────
 export function applyAction(s: OPPlayerState, a: OPAction): ActionResult {
+  if ("count" in a && a.count !== undefined && (!Number.isSafeInteger(a.count) || a.count <= 0)) {
+    return fail(s, "Count must be a positive whole number.");
+  }
+  if (a.type === "ADD_BUFF") {
+    if (!Number.isSafeInteger(a.amount)) return fail(s, "Invalid buff.");
+    if (a.amount === 0) return ok(s);
+  }
   switch (a.type) {
     case "DRAW":
-      return ok(drawN(s, posInt(a.count)));
+      return ok(drawN(s, a.count ?? 1));
 
     case "MULLIGAN": {
       if (s.turn !== 0) return fail(s, "Mulligan is only allowed before your first turn.");
@@ -325,12 +337,13 @@ export function applyAction(s: OPPlayerState, a: OPAction): ActionResult {
     }
 
     case "END_TURN": {
+      if (s.pendingTrigger) return fail(s, "Resolve the revealed trigger first.");
       if (!s.myTurn) return fail(s, "It is not your turn.");
       return ok(withLog({ ...s, myTurn: false }, `End of turn ${s.turn}.`));
     }
 
     case "ATTACH_DON": {
-      const n = posInt(a.count);
+      const n = a.count ?? 1;
       if (s.turn === 0) return fail(s, "Start your turn first.");
       if (!s.myTurn) return fail(s, "DON!! can only be attached during your own turn.");
       if (s.donActive < n) return fail(s, `Not enough active DON!! (need ${n}, have ${s.donActive}).`);
@@ -340,25 +353,25 @@ export function applyAction(s: OPPlayerState, a: OPAction): ActionResult {
     }
 
     case "REST_DON": {
-      const r = payDon(s, posInt(a.count));
-      return r.error ? r : ok(withLog(r.state, `Rested ${posInt(a.count)} DON!!.`));
+      const r = payDon(s, a.count);
+      return r.error ? r : ok(withLog(r.state, `Rested ${a.count} DON!!.`));
     }
 
     case "UNREST_DON": {
-      const n = posInt(a.count);
+      const n = a.count;
       if (s.donRested < n) return fail(s, `Only ${s.donRested} rested DON!!.`);
       return ok({ ...s, donRested: s.donRested - n, donActive: s.donActive + n });
     }
 
     case "ADD_DON": {
       if (s.donDeck === 0) return fail(s, "DON!! deck is empty.");
-      const n = Math.min(posInt(a.count), s.donDeck);
+      const n = Math.min(a.count, s.donDeck);
       const next = a.rested ? { ...s, donRested: s.donRested + n } : { ...s, donActive: s.donActive + n };
       return ok(withLog({ ...next, donDeck: s.donDeck - n }, `Added ${n} DON!! from DON!! deck (${a.rested ? "rested" : "active"}).`));
     }
 
     case "RETURN_DON": {
-      const n = posInt(a.count);
+      const n = a.count;
       if (s.donActive + s.donRested < n) return fail(s, `Not enough DON!! in the cost area to return ${n}.`);
       const fromActive = Math.min(n, s.donActive);
       return ok(
@@ -457,7 +470,7 @@ export function applyAction(s: OPPlayerState, a: OPAction): ActionResult {
     }
 
     case "RESOLVE_TRIGGER":
-      return resolveTrigger(s, a.choice);
+      return resolveTrigger(s, a.choice, a.replaceUid);
 
     case "MOVE":
       if (a.from === a.to && a.from !== "deck") return fail(s, "Source and destination are the same.");

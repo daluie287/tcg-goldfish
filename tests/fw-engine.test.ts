@@ -59,7 +59,7 @@ describe("turn flow", () => {
     expect(s1.deck).toHaveLength(35);
   });
   it("start turn untaps energy, battle, leader and clears buffs & combo", () => {
-    let s = run(fresh(), { type: "START_TURN" });
+    let s = run(fresh(false), { type: "START_TURN" });
     s = run(s, { type: "CHARGE", uid: s.hand[0].uid });
     s = run(s, { type: "MOVE", uid: s.hand[0].uid, from: "hand", to: "battle" });
     const b = s.battle[0].uid;
@@ -164,8 +164,8 @@ describe("charge & energy", () => {
   it("play battle card paying its cost", () => {
     let s = run(fresh(), { type: "START_TURN" });
     s = run(s, { type: "CHARGE", uid: s.hand[0].uid });
-    const target = s.hand.find((c) => s.cards[c.id].cost <= 1);
-    if (!target) return;
+    s = run(s, { type: "DRAW", count: s.deck.length });
+    const target = s.hand.find((c) => s.cards[c.id].type === "BATTLE" && s.cards[c.id].cost <= 1)!;
     s = run(s, { type: "PLAY_BATTLE", uid: target.uid, pay: true });
     expect(s.battle.map((b) => b.uid)).toContain(target.uid);
     expect(activeEnergy(s)).toBe(1 - s.cards[target.id].cost);
@@ -204,7 +204,7 @@ describe("life & awaken", () => {
     expect(s.lifeOut).toBe(true);
   });
   it("leader attack draws when draw-on-attack is on", () => {
-    const s = run(fresh(), { type: "START_TURN" });
+    const s = run(fresh(false), { type: "START_TURN" });
     expect(s.leader.drawOnAttack).toBe(true); // FB01-001 sample has it
     const a = run(s, { type: "LEADER_ATTACK" });
     expect(a.hand).toHaveLength(s.hand.length + 1);
@@ -324,4 +324,34 @@ describe("immutability & undo integrity", () => {
       expect(h.present).toBe(states[i]);
     }
   });
+});
+
+it("prevents a setup charge and a first-turn attack from bypassing the draw skip", () => {
+  const setup = fresh();
+  expect(reduce(setup, { type: "CHARGE", uid: setup.hand[0].uid })).toBe(setup);
+  expect(reduce(setup, { type: "LEADER_ATTACK" })).toBe(setup);
+  const first = run(setup, { type: "START_TURN" });
+  expect(reduce(first, { type: "LEADER_ATTACK" })).toBe(first);
+  expect(run(first, { type: "START_TURN" }, { type: "LEADER_ATTACK" }).hand).toHaveLength(8);
+});
+
+it("uses the leader's power even if the previous focus was a battle card", () => {
+  const s = run(fresh(false), { type: "START_TURN" });
+  const uid = s.hand[0].uid;
+  const attack = run(s, { type: "MOVE", uid, from: "hand", to: "battle" },
+    { type: "SET_FOCUS", target: uid }, { type: "ADD_BUFF", target: "leader", amount: 5000 },
+    { type: "LEADER_ATTACK" });
+  expect(attack.focus).toBe("leader");
+  expect(attack.log.at(-2)).toContain((20000).toLocaleString());
+});
+
+it("rejects wrong card types and does not push invalid payments or empty clears onto undo", () => {
+  const s = run(fresh(), { type: "DRAW", count: 36 });
+  const extra = s.hand.find((c) => s.cards[c.id].type === "EXTRA")!;
+  const h = createHistory(s);
+  for (const a of [
+    { type: "PLAY_COMBO", uid: extra.uid }, { type: "PLAY_BATTLE", uid: extra.uid },
+    { type: "PLAY_EXTRA", uid: s.hand.find((c) => s.cards[c.id].type === "BATTLE")!.uid },
+    { type: "CLEAR_BUFFS" }, { type: "PAY_ENERGY", amount: -1 }, { type: "DRAW", count: 0 },
+  ] as FWAction[]) expect(applyWithHistory(h, reduce, a)).toBe(h);
 });
