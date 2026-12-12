@@ -1,0 +1,48 @@
+import { FW_CARD_INDEX } from "./cards";
+import type { FWCard, FWDeck } from "./types";
+
+export function placeholderCard(number: string, name?: string): FWCard {
+  return {
+    number,
+    name: name?.trim() || `Unknown ${number}`,
+    type: "BATTLE",
+    color: "Multi",
+    cost: 0,
+    power: 0,
+    comboPower: 0,
+    effect: "Placeholder imported card — edit me in the Deck Builder.",
+    placeholder: true,
+  };
+}
+
+export function placeholderLeader(number: string, name?: string): FWCard {
+  return {
+    ...placeholderCard(number, name),
+    type: "LEADER",
+    power: 15000,
+    awakenedName: `${name?.trim() || `Unknown ${number}`} (Awakened)`,
+    awakenedPower: 20000,
+  };
+}
+
+/** Custom overrides win over the built-in reference DB. */
+export function lookupCard(deck: Pick<FWDeck, "customCards"> | undefined, number: string): FWCard | undefined {
+  return deck?.customCards?.[number] ?? FW_CARD_INDEX[number];
+}
+
+export function resolveCard(deck: Pick<FWDeck, "customCards"> | undefined, number: string): FWCard {
+  return lookupCard(deck, number) ?? placeholderCard(number);
+}
+
+/** All definitions a deck needs, keyed by number. */
+export function deckCardMap(deck: FWDeck): Record<string, FWCard> {
+  const out: Record<string, FWCard> = {};
+  const leader = lookupCard(deck, deck.leader) ?? placeholderLeader(deck.leader);
+  out[deck.leader] = leader;
+  for (const e of deck.main) out[e.number] = resolveCard(deck, e.number);
+  return out;
+}
+
+export function deckSize(deck: Pick<FWDeck, "main">): number {
+  return deck.main.reduce((n, e) => n + Math.max(0, e.count), 0);
+}

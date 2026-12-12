@@ -1,0 +1,158 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { canUndo, createHistory, pushHistory, resetHistory, undo, type History } from "@/core/history";
+import { randomSeed } from "@/core/rng";
+import { loadJson, saveJson } from "@/core/storage";
+import { Btn, Disclaimer, Toast, TopBar } from "@/components/ui";
+import { applyAction, canMulligan, createInitialState } from "../engine";
+import { FW_RULES } from "../rules";
+import { FW_KEYS } from "../storage";
+import type { FWAction, FWDeck, FWPlayerState } from "../types";
+import { PlayerBoard } from "./PlayerBoard";
+import { useDecks } from "./useDecks";
+import { useShortcuts } from "./useShortcuts";
+
+interface SavedSolo {
+  version: 1;
+  deckId: string;
+  goingFirst: boolean;
+  state: FWPlayerState;
+}
+
+const isSavedSolo = (v: unknown): v is SavedSolo => {
+  const o = v as SavedSolo | null;
+  return !!o && o.version === 1 && typeof o.deckId === "string" && !!o.state && o.state.version === 1 && Array.isArray(o.state.hand);
+};
+
+function newGame(deck: FWDeck, goingFirst: boolean): FWPlayerState {
+  return createInitialState(deck, { seed: randomSeed(), goingFirst });
+}
+
+export function SoloGame() {
+  const decks = useDecks();
+  const [boot] = useState(() => loadJson<SavedSolo | null>(FW_KEYS.solo, null, isSavedSolo));
+  const [deckId, setDeckId] = useState(boot?.deckId ?? decks.activeId);
+  const [goingFirst, setGoingFirst] = useState(boot?.goingFirst ?? true);
+  const [history, setHistory] = useState<History<FWPlayerState>>(() =>
+    createHistory(boot?.state ?? newGame(decks.byId(deckId) ?? decks.active, goingFirst), FW_RULES.historyLimit),
+  );
+  const [toast, setToast] = useState<string | null>(null);
+  const s = history.present;
+
+  useEffect(() => {
+    saveJson(FW_KEYS.solo, { version: 1, deckId, goingFirst, state: history.present } satisfies SavedSolo);
+  }, [history.present, deckId, goingFirst]);
+
+  const dispatch = useCallback(
+    (a: FWAction) => {
+      const r = applyAction(history.present, a);
+      if (r.error) setToast(r.error);
+      setHistory((h) => (h.present === history.present ? pushHistory(h, r.state) : h));
+    },
+    [history.present],
+  );
+
+  const reset = useCallback(
+    (nextDeckId = deckId, first = goingFirst) => {
+      const deck = decks.byId(nextDeckId) ?? decks.active;
+      setHistory((h) => resetHistory(h, newGame(deck, first)));
+    },
+    [deckId, goingFirst, decks],
+  );
+
+  const doUndo = useCallback(() => setHistory((h) => undo(h)), []);
+  const clearToast = useCallback(() => setToast(null), []);
+
+  useShortcuts({
+    d: () => dispatch({ type: "DRAW" }),
+    n: () => dispatch({ type: "START_TURN" }),
+    m: () => dispatch({ type: "MULLIGAN" }),
+    z: doUndo,
+    r: () => reset(),
+  });
+
+  return (
+    <div className="min-h-dvh pb-28">
+      <TopBar
+        title="Solo Goldfish"
+        back="/"
+        right={
+          <Link href="/fusion-world/versus/" className="rounded-lg px-2 py-2 text-xs text-slate-300 underline" data-testid="mode-toggle-versus">
+            Two-sided →
+          </Link>
+        }
+      />
+      <main className="mx-auto max-w-3xl px-2 pt-2">
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <select
+            className="min-h-11 min-w-0 flex-1 rounded-lg bg-slate-800 px-2"
+            value={deckId}
+            data-testid="deck-select"
+            aria-label="Deck"
+            onChange={(e) => {
+              setDeckId(e.target.value);
+              decks.setActiveId(e.target.value);
+              reset(e.target.value, goingFirst);
+            }}
+          >
+            {decks.all.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.sample ? "★ " : ""}
+                {d.name}
+              </option>
+            ))}
+          </select>
+          <div className="flex rounded-lg border border-slate-700" role="group" aria-label="Turn order">
+            {[true, false].map((f) => (
+              <button
+                key={String(f)}
+                type="button"
+                data-testid={f ? "go-first" : "go-second"}
+                aria-pressed={goingFirst === f}
+                className={`min-h-11 px-3 text-sm font-semibold ${goingFirst === f ? "bg-orange-500 text-white" : "text-slate-300"}`}
+                onClick={() => {
+                  setGoingFirst(f);
+                  reset(deckId, f);
+                }}
+              >
+                {f ? "1st" : "2nd"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="mb-2 flex items-center justify-between text-sm">
+          <span data-testid="turn-indicator">
+            {s.turn === 0 ? "Setup — mulligan or start turn 1" : `Turn ${s.turn}`} · {s.chargedThisTurn ? "charged ✓" : "not charged"}
+          </span>
+          <span className="hidden text-xs text-slate-500 sm:inline">Keys: D draw · N next turn · M mulligan · Z undo · R reset</span>
+        </div>
+        <PlayerBoard state={s} dispatch={dispatch} />
+        <div className="mt-3">
+          <Disclaimer />
+        </div>
+      </main>
+
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-[#0b1020]/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur">
+        <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1">
+          <Btn variant="primary" data-testid="draw" onClick={() => dispatch({ type: "DRAW" })} title="Draw (D)">
+            Draw
+          </Btn>
+          <Btn variant="success" data-testid="next-turn" onClick={() => dispatch({ type: "START_TURN" })} title="Next turn (N)">
+            {s.turn === 0 ? "Start" : "Next turn"}
+          </Btn>
+          <Btn data-testid="mulligan" disabled={!canMulligan(s)} onClick={() => dispatch({ type: "MULLIGAN" })} title="Mulligan (M)">
+            Mulligan
+          </Btn>
+          <Btn data-testid="undo" disabled={!canUndo(history)} onClick={doUndo} title="Undo (Z)">
+            Undo
+          </Btn>
+          <Btn variant="danger" data-testid="reset" onClick={() => reset()} title="Reset (R)">
+            Reset
+          </Btn>
+        </div>
+      </nav>
+      <Toast message={toast} onDone={clearToast} />
+    </div>
+  );
+}
