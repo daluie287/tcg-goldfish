@@ -12,8 +12,8 @@ import { FW_KEYS } from "../storage";
 import type { FWAction, FWDeck } from "../types";
 import { PlayerBoard } from "./PlayerBoard";
 import { useDecks } from "./useDecks";
-import { useShortcuts } from "./useShortcuts";
-import { useMediaQuery } from "./useMediaQuery";
+import { useShortcuts } from "@/components/useShortcuts";
+import { useMediaQuery } from "@/components/useMediaQuery";
 
 interface SavedVersus {
   version: 1;
@@ -86,7 +86,7 @@ export function VersusGame() {
       <TopBar
         title="Two-Sided Self-Test"
         right={
-          <Link href="/fusion-world/solo/" className="rounded-lg px-2 py-2 text-xs text-slate-300 underline" data-testid="mode-toggle-solo">
+          <Link href="/fusion-world/solo/" className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs text-slate-300 underline" data-testid="mode-toggle-solo">
             ← Solo
           </Link>
         }

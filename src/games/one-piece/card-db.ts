@@ -1,0 +1,55 @@
+import { OP_CARD_INDEX } from "./cards";
+import { OP_RULES } from "./rules";
+import type { OPCard, OPDeck } from "./types";
+
+export function placeholderCard(number: string, name?: string): OPCard {
+  return {
+    number,
+    name: name?.trim() || `Unknown ${number}`,
+    type: "CHARACTER",
+    colors: [],
+    cost: 0,
+    power: 0,
+    counter: 0,
+    effect: "Placeholder imported card — edit me in the Deck Builder.",
+    placeholder: true,
+  };
+}
+
+export function placeholderLeader(number: string, name?: string): OPCard {
+  return { ...placeholderCard(number, name), type: "LEADER", power: 5000 };
+}
+
+/** Starting Life for a leader: explicit `life` wins, else 5 single-colour / 4 multi-colour. */
+export function leaderLife(leader: Pick<OPCard, "colors" | "life">): number {
+  if (typeof leader.life === "number" && leader.life > 0) return Math.floor(leader.life);
+  return leader.colors.length >= 2 ? OP_RULES.lifeMultiColor : OP_RULES.lifeSingleColor;
+}
+
+/** Custom overrides win over the built-in reference DB. */
+export function lookupCard(deck: Pick<OPDeck, "customCards"> | undefined, number: string): OPCard | undefined {
+  return deck?.customCards?.[number] ?? OP_CARD_INDEX[number];
+}
+
+export function resolveCard(deck: Pick<OPDeck, "customCards"> | undefined, number: string): OPCard {
+  return lookupCard(deck, number) ?? placeholderCard(number);
+}
+
+/** All definitions a deck needs, keyed by number. */
+export function deckCardMap(deck: OPDeck): Record<string, OPCard> {
+  const out: Record<string, OPCard> = {};
+  out[deck.leader] = lookupCard(deck, deck.leader) ?? placeholderLeader(deck.leader);
+  for (const e of deck.main) out[e.number] = resolveCard(deck, e.number);
+  return out;
+}
+
+export function deckSize(deck: Pick<OPDeck, "main">): number {
+  return deck.main.reduce((n, e) => n + Math.max(0, e.count), 0);
+}
+
+/** Counter value a hand card contributes when used as a counter (character counter or event counter). */
+export function counterValue(c: OPCard): number {
+  if (c.type === "CHARACTER") return c.counter;
+  if (c.type === "EVENT") return c.eventCounter ?? 0;
+  return 0;
+}

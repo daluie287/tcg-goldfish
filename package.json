@@ -2,7 +2,7 @@
   "name": "tcg-goldfish",
   "version": "0.1.0",
   "private": true,
-  "description": "Offline-first TCG mock-hand & goldfish simulator (Dragon Ball Super Fusion World; One Piece next)",
+  "description": "Offline-first TCG mock-hand & goldfish simulator (Dragon Ball Super Fusion World, One Piece Card Game)",
   "scripts": {
     "dev": "next dev -p 3200",
     "build": "next build && node scripts/postbuild-sw.mjs",

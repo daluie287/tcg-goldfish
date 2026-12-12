@@ -33,6 +33,8 @@ export interface ParserOptions {
   /** Regex (no flags needed) matching one card number, e.g. /[A-Z]{1,4}\d{0,2}-\d{2,3}/ */
   cardNumber: RegExp;
   maxCount?: number;
+  /** Example card number shown in "no card number" errors (default FB01-001). */
+  example?: string;
 }
 
 const COMMENT = /^\s*(#|\/\/|--|;)/;
@@ -86,7 +88,7 @@ export function parseDecklist(text: string, opts: ParserOptions): ParseResult {
 
     const m = numberRe.exec(body);
     if (!m) {
-      errors.push({ line: lineNo, raw, message: "No card number found (expected e.g. FB01-001)" });
+      errors.push({ line: lineNo, raw, message: `No card number found (expected e.g. ${opts.example ?? "FB01-001"})` });
       return;
     }
     const number = normaliseCardNumber(m[1]);

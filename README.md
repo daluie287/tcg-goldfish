@@ -2,7 +2,7 @@
 
 A fast, tactile **mock-hand & self-test ("goldfish") simulator** for trading card games that runs entirely in the browser. It works **offline**, so you can install it to your iPhone home screen and practise on a flight. It also works on desktop.
 
-**Phase 1:** Dragon Ball Super Card Game **Fusion World**. **Phase 2:** One Piece Card Game, which already has a "coming next" placeholder in the game registry.
+**Phase 1:** Dragon Ball Super Card Game **Fusion World**. **Phase 2:** **One Piece Card Game**.
 
 > Card text and stats in the bundled sample decks are **concise reference data** for practice. They may differ from the printed cards. You can edit any card in **Decks** (edits are saved as custom overrides on your own deck).
 
@@ -22,6 +22,27 @@ A fast, tactile **mock-hand & self-test ("goldfish") simulator** for trading car
   It also shows a cost-curve chart and a combo-value (0 / +5K / +10K) chart.
 - Four sample decks: Red Son Goku Aggro, Blue Vegeta Control, Green Broly Ramp and Yellow Frieza Tempo. Each is 50 cards plus a leader.
 
+## Features (One Piece)
+
+- **Solo Goldfish:** a 5-card opening hand, one mulligan, and 5 Life for a single-colour leader or 4 for a multi-colour leader (a leader's own `life` value in the card data overrides this). The 10-card DON!! deck is handled for you:
+  - The **Refresh Phase** untaps everything and returns all attached DON!! to the cost area as active.
+  - The **Draw Phase** skips turn 1 for the player going first.
+  - The **DON!! Phase** gives +1 on the first player's turn 1 and +2 on every other turn, until the DON!! deck runs out.
+  - Attach active DON!! to the leader or a character (+1000 each, on your turn only) and rest DON!! to pay costs. You can also add DON!! from, or return DON!! to, the DON!! deck for card effects.
+  - The player going first **cannot attack on turn 1**. A character needs Rush to attack the turn it was played.
+  - Zones: leader, 5 character slots (playing a 6th asks which one to trash), stage, DON!! cost area, Life, hand, trash (inspect and recover) and deck (peek top N, search, shuffle).
+  - **Take damage** moves the top Life card to hand. If the card has a **[Trigger]**, a trigger modal reveals it and you choose: activate (trash, or play it for a character), or add to hand.
+  - **Battle & counter calculator.** In attack mode it shows your attacker's power (base + DON!! × 1000 + buffs) against an opponent's power. In defend mode it shows the incoming attack against your defender plus the +1000/+2000 character counters and event counters you select from hand. It tells you whether the attack succeeds (attacker ≥ defender), then sends the chosen counters to the trash and pays any event costs.
+  - Keyboard shortcuts: **D** draw · **N** next turn · **M** mulligan · **Z** undo · **R** reset.
+- **Two-Sided Play-vs-Self:** two isolated player states with one combined undo history. A cross-board **battle panel** pits the active player's attacker against the other player's defender and hand counters, then applies the damage or K.O. (triggers included).
+- **Decks & Import:**
+  - Accepts `4x OP01-016`, `4 OP01-016 Name`, OPTCGSim/Egman `4xOP01-016` (the leader is detected as the first `1x` line of a 51-card list), Limitless-style `4 Nami OP01-016`, `Leader:` lines, and section headers like `Character (40)`.
+  - Unknown cards become editable placeholders. The card editor covers colours, counter, event counter, trigger, Rush/Blocker and the leader's life.
+- **Curve Lab:** exact odds for a 5-card opening hand, with one mulligan, and by turn N (going first or second), for a card, a cost bucket, counter characters, a card type or [Trigger] cards. It also shows the cost curve and the character counter distribution (0 / +1K / +2K).
+- Four sample decks: **Red Zoro Aggro** (OP01-001), **Blue/Black Sakazuki Control** (OP05-041, 4 life), **Green Bonney Rest** (OP07-019) and **Purple Luffy Ramp** (OP05-060). Each is 50 cards plus a leader.
+
+> ⚠️ One Piece card numbers are real cards to the best of our knowledge, but the stats, counters, triggers and abbreviated effect text are **reference data for practice**. They may differ from the printed cards or errata, and the sample lists are not tournament-verified. Effects are never automated; resolve them by hand with the board controls.
+
 ## Run locally
 
 Requires Node 20+ (tested on Node 24).
@@ -34,7 +55,7 @@ npm run dev          # http://localhost:3200 (service worker disabled in dev)
 ## Checks
 
 ```bash
-npm test             # vitest run (engine, parser, hypergeometric, storage)
+npm test             # vitest run (both engines, matches, parsers, hypergeometric, storage)
 npm run lint         # eslint
 npm run typecheck    # tsc --noEmit
 npm run build        # static export → out/  + generates the offline precache in out/sw.js

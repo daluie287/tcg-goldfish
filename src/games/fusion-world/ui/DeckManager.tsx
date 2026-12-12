@@ -269,7 +269,7 @@ export function DeckManager() {
                       <td className="min-w-0">
                         <button
                           type="button"
-                          className="min-h-11 text-left"
+                          className="min-h-11 min-w-11 text-left"
                           onClick={() => {
                             setEditing(c);
                             setEditCount(e.count);

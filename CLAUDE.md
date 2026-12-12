@@ -6,7 +6,7 @@ This file is for humans and coding agents (Claude, Codex and others). `AGENTS.md
 
 TCG Goldfish is an offline-first, 100% client-side Next.js (App Router) app for goldfishing and practising TCG hands. It is built as a static export (`output: "export"` → `out/`) and runs as a PWA with a service worker. There is **no backend**, so do not add API routes, server actions, or runtime server code.
 
-Phase 1 covers Dragon Ball Super Fusion World. Phase 2 will add the One Piece TCG; a placeholder already exists in `src/games/one-piece`. Dragon Ball Masters and others may follow.
+Phase 1 covers Dragon Ball Super Fusion World. Phase 2 adds the One Piece Card Game (`src/games/one-piece`). Dragon Ball Masters and others may follow.
 
 ## Commands
 
@@ -33,7 +33,7 @@ src/
     history.ts             # bounded undo stack (default 100); ignores no-op transitions
     zones.ts               # CardInstance {uid,id}, immutable zone helpers
     hypergeometric.ts      # exact BigInt binomials, P(X≥k), mulligan model, by-turn odds
-    decklist-parser.ts     # generic line parser, parameterised by a card-number RegExp
+    decklist-parser.ts     # generic line parser, parameterised by a card-number RegExp (+ error example)
     storage.ts             # versioned localStorage keys, safe JSON parse, injectable store
   games/
     registry.ts            # GAMES list → home page tiles & modes
@@ -47,9 +47,18 @@ src/
       validate.ts, import.ts, lab.ts, storage.ts
       index.ts             # fusionWorld: GameDefinition (+ fusionWorldEngine)
       ui/                  # React client components for this game
-    one-piece/index.ts     # "coming-soon" GameDefinition (no engine yet)
-  components/              # shared UI (Btn, Modal, TopBar, Toast, ClientOnly, SW register)
-  app/                     # routes: /, /fusion-world/{solo,versus,decks,lab}/
+    one-piece/
+      types.ts             # OPCard, OPDeck, OPPlayerState (DON!! as counts), OPAction
+      rules.ts             # OP_RULES (deck 50, hand 5, life 5/4, DON!! 10, 5 characters …)
+      cards.ts, decks.ts   # reference card DB + 4 sample decks (50 + leader each)
+      card-db.ts           # lookup (custom overrides win), placeholders, leaderLife, counterValue
+      engine.ts            # pure reducer + selectors (powerOf, counterTotal, battleOutcome …)
+      match.ts             # two-sided match + cross-board BATTLE action
+      validate.ts, import.ts, lab.ts, storage.ts, index.ts
+      ui/                  # OPBoard, SoloGame, VersusGame, DeckManager, CurveLab, CardTile
+  components/              # shared UI (Btn, Modal, TopBar, Toast, ClientOnly, SW register,
+                           #   BarChart, useShortcuts, useMediaQuery)
+  app/                     # routes: /, /fusion-world/{solo,versus,decks,lab}/, /one-piece/{solo,versus,decks,lab}/
 public/  manifest.json, sw.js (template), icons/
 scripts/ postbuild-sw.mjs (precache injection), serve.mjs, gen-icons.mjs
 tests/   vitest specs
@@ -76,19 +85,24 @@ The shell (home page, PWA, storage, parser, hypergeometric maths, undo) only kno
 
 ## Add a new game (e.g. Dragon Ball Masters, One Piece)
 
-1. **Create `src/games/<game-id>/`** and copy the Fusion World module shape: `types.ts`, `rules.ts`, `cards.ts`, `decks.ts`, `card-db.ts`, `engine.ts`, `validate.ts`, `import.ts`, `index.ts`, `ui/`.
+1. **Create `src/games/<game-id>/`** and copy the Fusion World or One Piece module shape: `types.ts`, `rules.ts`, `cards.ts`, `decks.ts`, `card-db.ts`, `engine.ts`, `validate.ts`, `import.ts`, `index.ts`, `ui/`.
 2. **Model state** as plain serialisable data. Put card instances in zones as `CardInstance {uid, id}` and keep the RNG state (`rng: number`) inside the state. Never call `Math.random()` in an engine; use `shuffle(items, state.rng)` from `core/rng`.
 3. **Write the reducer** with the signature `applyAction(state, action) → { state, error? }`.
    - It must be **pure and immutable**: return new objects, and never mutate.
    - On a rejected action, return the **same state reference** plus an `error` string. The undo history uses reference equality to skip no-ops.
    - Export `reduce = (s, a) => applyAction(s, a).state`.
-4. **Set the card-number regex** in `import.ts`, for example `/(?:OP|ST|EB|PRB)\d{2}-\d{3}/` for One Piece, and call `parseDecklist(text, { cardNumber })` from core. Unknown numbers become placeholder cards.
+4. **Set the card-number regex** in `import.ts` (One Piece uses `/(?:OP\d{2}|ST\d{2}|EB\d{2}|PRB\d{2}|P)-\d{3}/`) and call `parseDecklist(text, { cardNumber, example })` from core. Pre-normalise format quirks the generic parser doesn't know (see `normaliseOPDecklist`). Unknown numbers become placeholder cards.
 5. **Add sample decks** that are legal for that game, plus a test asserting their size and legality.
-6. **Export a `GameDefinition`** from `index.ts` with `status: "available"`, its `modes` (hrefs such as `/<game-id>/solo/`) and `engine`. Register it in `src/games/registry.ts`. For One Piece, replace the placeholder.
+6. **Export a `GameDefinition`** from `index.ts` with `status: "available"`, its `modes` (hrefs such as `/<game-id>/solo/`) and `engine`. Register it in `src/games/registry.ts`. Mode ids must be unique across games because the home page renders `data-testid="mode-<id>"` (One Piece uses `op-solo`, `op-versus` …).
 7. **Add routes** under `src/app/<game-id>/…/page.tsx`. Each one is a server component that renders `<ClientOnly><YourComponent/></ClientOnly>`, so localStorage can be read in `useState` initialisers.
 8. **Reuse shared pieces** where they fit: `core/history` for undo, `core/storage` with `storageKey("<game-scope>", name)`, `core/hypergeometric` for a lab, and `components/ui`.
 9. **Write tests** in `tests/<game>-*.test.ts` covering each rule. Deep-freeze states in them (`tests/helpers.ts`).
 10. **Run** `npm test && npm run lint && npx tsc --noEmit && npm run build`. The service worker precache picks up new routes automatically at build time.
+
+### Add a new card set (One Piece)
+
+1. **Add card definitions** to `src/games/one-piece/cards.ts` with `card(number, name, type, colors, cost, power, counter, effect, extra)`. Use `extra` for `eventCounter`, `trigger`, `rush`, `blocker` and a leader `life` override.
+2. **Check the number format** against `OP_CARD_NUMBER` in `import.ts`. A test checks every DB card matches it, has a colour, and uses a counter of 0, 1000 or 2000.
 
 ### Add a new card set (Fusion World)
 
@@ -116,6 +130,24 @@ Users can also add or override cards per deck at runtime in the deck builder, st
 - **Lab mulligan model:** P(hit in hand 1 OR hand 2), treating the mulligan as an independent fresh draw: `1 − (1 − p)²`.
 - **Card data:** card effects are text only. The simulator does not automate effects; the player resolves them by hand using zone moves.
 
+## Rules conventions (One Piece, Phase 2)
+
+- **Setup:** shuffle, draw 5, then put the top N into Life, where N = `leaderLife(leader)`: the leader's explicit `life` if set, else 5 for a single-colour leader and 4 for a multi-colour leader. The DON!! deck starts at 10. (Real rules place Life after the mulligan; dealing it first is statistically equivalent and mirrors Fusion World.)
+- **Mulligan:** exactly one, only while `turn === 0`. The hand is shuffled back and 5 are drawn; Life is untouched.
+- **DON!! are counts**, not card instances: `donDeck`, `donActive`, `donRested` (cost area) and a `don` count on the leader and each character. Total DON!! is always 10.
+- **`START_TURN`:** `turn += 1`, `myTurn = true`.
+  - Refresh: all attached DON!! return to the cost area, every DON!! becomes active, the leader, characters and stage untap, buffs clear.
+  - Draw 1, except on turn 1 for the player going first.
+  - DON!! Phase: +1 on the first player's turn 1, otherwise +2, capped by what is left in the DON!! deck.
+- **`END_TURN`** sets `myTurn = false`. Attached DON!! only add +1000 each while `myTurn` (or `powerOf(s, t, ownersTurn)`); they stay attached until your next Refresh.
+- **Attach** (`ATTACH_DON`) needs active DON!! and your own turn. Costs are paid by resting active DON!! (`PLAY_CARD { pay: true }`).
+- **Attacks** (`DECLARE_ATTACK`): never on the first player's turn 1 (no override), never on the opponent's turn, not while rested. A character played this turn needs `rush` (or `force: true`).
+- **Character area** holds at most 5. Playing a 6th needs `replaceUid` (that character is trashed). A new Stage trashes the old one. Cards leaving the field return their attached DON!! to the cost area rested.
+- **Counters:** a Character's `counter` (0/1000/2000) or an Event's `eventCounter`. `USE_COUNTERS` moves them to the trash and rests DON!! for the events' costs (`payEvents`, default true). The attack succeeds when attacker power ≥ defender power (`battleOutcome`).
+- **Life & triggers:** `TAKE_LIFE` moves the top Life card to hand. If it has a `trigger` (and `checkTrigger !== false`) it becomes `pendingTrigger` instead, and the UI opens the trigger modal. `RESOLVE_TRIGGER` chooses `hand`, `trash` (activate) or `play` (Characters/Stages). `TAKE_LIFE` and `START_TURN` are rejected while a trigger is pending. Damage at 0 Life sets `lifeOut` (flag only).
+- **Two-sided play:** like Fusion World, plus `END_TURN` ends the passing player's turn (`myTurn = false`) and `BATTLE { attacker, defender, counters }` resolves a cross-board attack: it rests the attacker, discards the defender's counters, then deals 1 damage (leader) or K.O.s the character on success.
+- **Lab:** same hypergeometric maths with a 5-card hand, plus a character counter distribution (0/+1K/+2K) and a cost curve 0…10+.
+
 ## Coding conventions
 
 - TypeScript `strict`. Engines are **pure reducers** with no React, DOM or time/random calls; any seed is passed in.
@@ -128,6 +160,15 @@ Users can also add or override cards per deck at runtime in the deck builder, st
   - In two-sided mode, board ids are prefixed `p1-` or `p2-`. Other two-sided ids: `perspective-p1`/`perspective-p2`, `first-p1`/`first-p2`, and `p1-board-mulligan`.
   - Decks: `deck-import-textarea`, `deck-import-button`, `deck-import-result`, `deck-import-error`, `card-editor`, `quick-add`.
   - Lab: `lab-p-open`, `lab-p-mull`, `lab-turn-table`, `cost-curve`, `combo-dist`.
-  - Home: `mode-solo`, `mode-versus`, `mode-decks`, `mode-lab`.
+  - Home: `mode-solo`, `mode-versus`, `mode-decks`, `mode-lab` (Fusion World); `mode-op-solo`, `mode-op-versus`, `mode-op-decks`, `mode-op-lab` (One Piece).
+  - **One Piece** reuses the solo/global, deck and lab ids above (`draw`, `next-turn`, `mulligan`, `undo`, `reset`, `deck-select`, `go-first`, `go-second`, `mode-toggle-*`, `deck-import-*`, `card-editor`, `quick-add`, `lab-p-open`, `lab-p-mull`, `lab-turn-table`, `cost-curve`), plus:
+    - Board: `leader`, `leader-attack`, `leader-don`, `leader-power` (`data-value`), `take-life`, `trigger-check`, `life-count`, `deck-count`, `deck-open`, `deck-modal`, `trash-count`, `trash-open`, `trash-modal`, `trash-to-hand`, `attack-warning`.
+    - DON!!: `don-count` (carries `data-active`, `data-rested`, `data-deck`, `data-field`), `don-attach` (selected target), `rest-don`, `unrest-don`, `add-don`, `return-don`.
+    - Field: `character-slot` ×5 (`data-index`, `data-filled`), `character-card`, `character-ko`, `stage` (`data-filled`), `stage-card`, `target-actions`, `attack`, `toggle-rest`.
+    - Hand: `hand-card`, `play-card`, `play-free`, `discard`, `replace-select`.
+    - Calculator: `battle-calc`, `calc-mode-attack`, `calc-mode-defend`, `attack-power`, `opp-power`, `incoming-power`, `defense-power`, `counter-option`, `counter-total` (`data-value`), `battle-result` (`data-success`), `use-counters`.
+    - Triggers: `trigger-modal`, `trigger-activate`, `trigger-play`, `trigger-hand`.
+    - Two-sided: board ids prefixed `p1-`/`p2-`, plus `match-battle`, `battle-attacker`, `battle-defender`, `match-counter-option`, `match-counter-total`, `match-battle-result`, `match-battle-resolve`.
+    - Lab: `counter-dist`, `counter-summary`.
 - The service worker is registered only in production. `public/sw.js` is a template; `scripts/postbuild-sw.mjs` injects the precache list and a content-hash version into `out/sw.js`.
 - Git: commit locally on feature branches. Collaborators (David, Alan and their agents) work through GitHub PRs.

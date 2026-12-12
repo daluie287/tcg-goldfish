@@ -11,7 +11,7 @@ import { FW_KEYS } from "../storage";
 import type { FWAction, FWDeck, FWPlayerState } from "../types";
 import { PlayerBoard } from "./PlayerBoard";
 import { useDecks } from "./useDecks";
-import { useShortcuts } from "./useShortcuts";
+import { useShortcuts } from "@/components/useShortcuts";
 
 interface SavedSolo {
   version: 1;
@@ -78,7 +78,7 @@ export function SoloGame() {
         title="Solo Goldfish"
         back="/"
         right={
-          <Link href="/fusion-world/versus/" className="rounded-lg px-2 py-2 text-xs text-slate-300 underline" data-testid="mode-toggle-versus">
+          <Link href="/fusion-world/versus/" className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs text-slate-300 underline" data-testid="mode-toggle-versus">
             Two-sided →
           </Link>
         }
