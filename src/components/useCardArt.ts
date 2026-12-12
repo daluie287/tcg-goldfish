@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { artCoverage, artSrc, artVersion, cacheArt, isOnline, subscribeArt, uniqueArtUrls, type ArtProgress } from "@/core/card-art";
+import { artCoverage, artSrc, artVersion, cacheArt, isOnline, retryBrokenArt, subscribeArt, uniqueArtUrls, type ArtProgress } from "@/core/card-art";
 
 /** Re-renders when online state / the art cache / broken images change. */
 export function useArtVersion(): number {
@@ -20,17 +20,18 @@ export function useArtSrc(url: string | undefined | null): string | null {
  */
 export function useDeckArt(urls: readonly (string | undefined | null)[], auto = true) {
   useArtVersion();
-  const key = uniqueArtUrls(urls).join("|");
-  const list = key ? key.split("|") : [];
-  const [progress, setProgress] = useState<ArtProgress | null>(null);
+  const list = uniqueArtUrls(urls);
+  const key = list.length ? JSON.stringify(list) : "";
+  const [downloadState, setProgress] = useState<{ key: string; progress: ArtProgress }>();
+  const progress = downloadState?.key === key ? downloadState.progress : undefined;
   const run = useRef(0);
 
   const online = isOnline();
   function download(key: string) {
     const id = ++run.current;
-    const urls = key ? key.split("|") : [];
+    const urls: string[] = key ? JSON.parse(key) : [];
     return cacheArt(urls, (p) => {
-      if (run.current === id) setProgress(p);
+      if (run.current === id) setProgress({ key, progress: p });
     });
   }
 
@@ -48,6 +49,9 @@ export function useDeckArt(urls: readonly (string | undefined | null)[], auto = 
     failed: progress?.failed ?? 0,
     running: !!progress?.running,
     online,
-    start: () => download(key),
+    start: () => {
+      retryBrokenArt(list);
+      return download(key);
+    },
   };
 }

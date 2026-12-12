@@ -67,7 +67,7 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
           <span className={`min-w-0 truncate text-sm font-black ${active ? "text-orange-400" : "text-slate-400"}`}>
             {label} · {s.deckName}
           </span>
-          <span className="flex items-center gap-2 text-xs text-slate-400">
+          <span className="flex shrink-0 items-center gap-2 text-xs text-slate-400">
             <DeckArt cards={Object.values(s.cards)} />
             {showMulligan && canMulligan(s) && (
               <Btn small data-testid={t("board-mulligan")} onClick={() => act({ type: "MULLIGAN" })}>

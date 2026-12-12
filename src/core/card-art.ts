@@ -75,19 +75,30 @@ function emit() {
   for (const l of listeners) l();
 }
 
-const hasCaches = () => typeof caches !== "undefined";
+function hasCaches() {
+  try {
+    return typeof caches !== "undefined";
+  } catch {
+    // Accessing the CacheStorage getter itself can throw in restricted contexts.
+    return false;
+  }
+}
 
 /** Re-read which art URLs are in the art cache (does not create the bucket). */
 export async function refreshCachedArt(): Promise<void> {
   if (!hasCaches()) return;
   try {
-    if (!(await caches.has(ART_CACHE))) return;
-    const cache = await caches.open(ART_CACHE);
-    const keys = await cache.keys();
+    const previous = new Set(cached);
+    const keys = await caches.has(ART_CACHE) ? await (await caches.open(ART_CACHE)).keys() : [];
+    const stored = new Set(keys.map(r => r.url));
     let changed = false;
-    for (const r of keys) {
-      if (!cached.has(r.url) && !broken.has(r.url)) {
-        cached.add(r.url);
+    // Only prune entries known before the scan. Downloads can finish during it.
+    for (const url of previous) {
+      if (!stored.has(url) && cached.delete(url)) changed = true;
+    }
+    for (const url of stored) {
+      if (!cached.has(url) && !broken.has(url)) {
+        cached.add(url);
         changed = true;
       }
     }
@@ -107,6 +118,8 @@ function start() {
       onlineNow = next;
       // Coming back online: give previously failed images another chance.
       if (next) broken.clear();
+      // The worker also writes images independently of deck downloads.
+      void refreshCachedArt();
       emit();
     }
   };
@@ -132,14 +145,22 @@ export function artSrc(url: string | undefined | null): string | null {
   return cached.has(url) ? url : null;
 }
 
-/** An <img> failed: stop rendering this URL (until the browser comes back online). */
+/** An <img> failed: stop rendering this URL (until reconnect or a manual retry). */
 export function markArtBroken(url: string): void {
   if (broken.has(url)) return;
   broken.add(url);
   cached.delete(url);
   // Opaque errors are indistinguishable from images until decoding fails.
-  if (hasCaches()) void caches.open(ART_CACHE).then(cache => cache.delete(url)).catch(() => {});
+  if (hasCaches()) void caches.open(ART_CACHE).then(cache => cache.delete(url, { ignoreVary: true })).catch(() => {});
   emit();
+}
+
+/** A manual cache request can retry transient image failures without reconnecting. */
+export function retryBrokenArt(urls: readonly string[]): void {
+  if (!isOnline()) return;
+  let changed = false;
+  for (const url of urls) if (broken.delete(url)) changed = true;
+  if (changed) emit();
 }
 
 export interface ArtProgress {
@@ -164,6 +185,7 @@ async function cacheOne(cache: Cache, url: string): Promise<boolean> {
     p = (async () => {
       try {
         if (await cache.match(url)) {
+          if (broken.has(url)) return false;
           cached.add(url);
           return true;
         }
@@ -173,6 +195,10 @@ async function cacheOne(cache: Cache, url: string): Promise<boolean> {
         if (broken.has(url)) return false;
         // A controlling worker may already have stored this opaque response.
         if (!(await cache.match(url))) await cache.put(url, res);
+        if (broken.has(url)) {
+          await cache.delete(url, { ignoreVary: true });
+          return false;
+        }
         cached.add(url);
         return true;
       } catch {

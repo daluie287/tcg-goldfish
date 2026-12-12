@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { artSrc, isCardArtUrl, markArtBroken, refreshCachedArt, restoreArt, uniqueArtUrls } from "../src/core/card-art";
+import { artSrc, cacheArt, isArtCached, retryBrokenArt, subscribeArt, isCardArtUrl, markArtBroken, refreshCachedArt, restoreArt, uniqueArtUrls } from "../src/core/card-art";
 // @ts-expect-error The catalog CLI is plain JS.
 import { fwImages, toOPRow } from "../scripts/sync-cards.mjs";
 
@@ -43,4 +43,47 @@ it("backfills older saves without changing a snapshot's custom text, stats or ar
   const result = restoreArt(save, number => ({ number, image: fw, awakenedImage: "back" }));
   expect(result).toEqual({ cards: { leader: { ...card, awakenedImage: "back" } }, turn: 4 });
   expect(save.cards.leader).not.toHaveProperty("awakenedImage");
+});
+
+it("refreshes worker writes and evictions when the page goes offline", async () => {
+  const events = new EventTarget();
+  const navigator = { onLine: true };
+  const urls = new Set([fw]);
+  vi.stubGlobal("window", events);
+  vi.stubGlobal("navigator", navigator);
+  vi.stubGlobal("caches", {
+    has: async () => urls.size > 0,
+    open: async () => ({ keys: async () => [...urls].map(url => ({ url })) }),
+  });
+  const unsubscribe = subscribeArt(() => {});
+  await refreshCachedArt();
+  expect(isArtCached(fw)).toBe(true);
+  const back = fw.replace("_f.", "_b.");
+  urls.delete(fw);
+  urls.add(back);
+  navigator.onLine = false;
+  events.dispatchEvent(new Event("offline"));
+  await vi.waitFor(() => expect(artSrc(back)).toBe(back));
+  expect(artSrc(fw)).toBeNull();
+  urls.clear();
+  await refreshCachedArt();
+  expect(artSrc(back)).toBeNull();
+  unsubscribe();
+});
+
+it("does not count an opaque image that failed decoding during a cache write", async () => {
+  const url = "https://optcgapi.com/test.jpg";
+  const cache = {
+    match: async () => undefined,
+    put: async () => markArtBroken(url),
+    delete: vi.fn(async () => true),
+  };
+  vi.stubGlobal("navigator", { onLine: true });
+  vi.stubGlobal("caches", { open: async () => cache });
+  vi.stubGlobal("fetch", async () => ({ type: "opaque" }));
+  expect(await cacheArt([url])).toMatchObject({ cached: 0, failed: 1 });
+  expect(cache.delete).toHaveBeenCalledWith(url, { ignoreVary: true });
+  expect(artSrc(url)).toBeNull();
+  retryBrokenArt([url]);
+  expect(artSrc(url)).toBe(url);
 });

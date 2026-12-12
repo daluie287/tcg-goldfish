@@ -160,11 +160,9 @@ html { scroll-padding-bottom: calc(var(--dock-height) + 12px); }
   [data-testid$="don-area"] button { flex: 1; }
   [data-testid$="don-area"] h3 { width: 100%; }
   [data-testid$="don-area"] { position: relative; }
-  [data-testid$="don-area"]:has([data-active]:not([data-active="0"])) h3 { min-height: 22px; }
-  [data-testid$="don-area"]:has([data-active]:not([data-active="0"])) [aria-label="DON!! cards"]:not(:has(:nth-child(4))) {
-    position: absolute;
-    right: 8px;
-    top: 6px;
+  [data-testid$="don-area"]:has([data-active]:not([data-active="0"])):not(:has([aria-label="DON!! cards"] > :nth-child(4))) {
+    h3 { min-height: 22px; padding-right: 100px; }
+    [aria-label="DON!! cards"] { position: absolute; right: 8px; top: 6px; }
   }
   [aria-label="DON!! cards"] > span { height: 20px; }
   [data-testid$="energy-area"] > div:first-child { margin: 0; }
