@@ -27,6 +27,10 @@ export interface FWCard {
   awakenedEffect?: string;
   /** Leader has a "when this attacks, draw 1" style effect. */
   drawOnAttack?: boolean;
+  /** Official card image URL (catalog data, front side). */
+  image?: string;
+  /** Official image URL of a leader's awakened (back) side. */
+  awakenedImage?: string;
   /** True when created from an unknown imported number; user should edit. */
   placeholder?: boolean;
 }

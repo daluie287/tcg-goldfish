@@ -32,6 +32,8 @@ export interface OPCard {
   traits?: string;
   /** Attribute, e.g. "Slash" (catalog data). */
   attribute?: string;
+  /** Official card image URL (catalog data). */
+  image?: string;
   /** True when created from an unknown imported number; user should edit. */
   placeholder?: boolean;
 }

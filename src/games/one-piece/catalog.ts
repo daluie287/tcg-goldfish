@@ -28,6 +28,8 @@ export interface OPCatalogRow {
   /** Attribute. */
   at?: string;
   e?: string;
+  /** Official card image URL. */
+  img?: string;
 }
 
 export interface OPCatalogFile {
@@ -55,6 +57,7 @@ export function opRowToCard(r: OPCatalogRow): OPCard {
   if (r.blk) card.blocker = true;
   if (r.ty) card.traits = r.ty;
   if (r.at) card.attribute = r.at;
+  if (r.img) card.image = r.img;
   return card;
 }
 

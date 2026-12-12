@@ -1,3 +1,4 @@
+import { ART_CACHE, ART_HOSTS } from "../src/core/card-art";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { expect, it, vi } from "vitest";
@@ -6,6 +7,7 @@ function worker() {
   const handlers: Record<string, (event: object) => void> = {};
   const manifest = ["/", "/one-piece/solo/", "/one-piece/solo/index.txt", "/_next/chunk.js"];
   const cache = {
+    put: vi.fn().mockResolvedValue(undefined),
     addAll: vi.fn(async (requests: Request[]) => {
       expect(requests.map((r) => new URL(r.url).pathname)).toEqual(manifest);
       expect(requests.every((r) => r.cache === "reload")).toBe(true);
@@ -14,8 +16,8 @@ function worker() {
   };
   const origin = "https://app.test";
   const caches = {
-    open: async () => cache,
-    keys: async () => ["tcg-goldfish-old", "tcg-goldfish-current", "another-app"],
+    open: vi.fn(async () => cache),
+    keys: async () => [ART_CACHE, "tcg-goldfish-old", "tcg-goldfish-current", "another-app"],
     delete: vi.fn(),
   };
   const fetch = vi.fn().mockRejectedValue(new Error("offline"));
@@ -86,4 +88,19 @@ it("leaves foreign and non-GET/HEAD requests alone and avoids returning HTML for
   expect(w.request("/", "cors", "POST")).toBeUndefined();
   expect((await w.request("/missing.js", "cors"))?.status).toBe(504);
   expect(await (await w.request("/missing"))?.text()).toBe("/");
+});
+
+it.each(ART_HOSTS)("caches opaque art from %s and serves hits offline", async (host) => {
+  const w = worker();
+  const url = `https://${host}/test.webp`;
+  const opaque = { type: "opaque", clone: () => "copy" };
+  w.fetch.mockResolvedValueOnce(opaque);
+  expect(await w.request(url, "no-cors")).toBe(opaque);
+  expect(w.caches.open).toHaveBeenCalledWith(ART_CACHE);
+  expect(w.cache.put).toHaveBeenCalledWith(expect.objectContaining({ url }), "copy");
+  const hit = new Response("cached");
+  w.cache.match.mockResolvedValueOnce(hit);
+  expect(await w.request(url, "no-cors")).toBe(hit);
+  expect(w.fetch).toHaveBeenCalledTimes(1);
+  expect((await w.request(url, "no-cors"))?.status).toBe(504);
 });

@@ -28,6 +28,10 @@ export interface FWCatalogRow {
   doa?: 1;
   /** Individual colours of a multi-colour card. */
   cs?: string[];
+  /** Official card image URL (front). */
+  img?: string;
+  /** Official image URL of a leader's awakened back side. */
+  img2?: string;
 }
 
 export interface FWCatalogFile {
@@ -50,11 +54,13 @@ export function fwRowToCard(r: FWCatalogRow): FWCard {
   };
   if (r.ty) card.traits = r.ty;
   if (r.sc) card.specifiedCost = r.sc;
+  if (r.img) card.image = r.img;
   if (r.t === "LEADER") {
     card.awakenedName = r.an || r.nm;
     card.awakenedPower = r.ap || r.p;
     if (r.ae) card.awakenedEffect = r.ae;
     if (r.doa) card.drawOnAttack = true;
+    if (r.img2) card.awakenedImage = r.img2;
   }
   return card;
 }

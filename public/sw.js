@@ -43,10 +43,39 @@ async function serve(request, url) {
   }
 }
 
+// Persistent across shell deployments. Keep in sync with core/card-art.ts.
+const ART_CACHE = "tcg-card-art-v1";
+const ART_HOSTS = ["www.dbs-cardgame.com", "optcgapi.com"];
+
+async function serveArt(request) {
+  let cache;
+  try {
+    cache = await caches.open(ART_CACHE);
+    const hit = await cache.match(request);
+    if (hit) return hit;
+  } catch {
+    // Private browsing may disable storage entirely.
+  }
+  try {
+    const response = await fetch(request);
+    if (cache && (response.ok || response.type === "opaque")) {
+      await cache.put(request, response.clone()).catch(() => {});
+    }
+    return response;
+  } catch {
+    return new Response(null, { status: 504 });
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" && req.method !== "HEAD") return;
   const url = new URL(req.url);
+  if (req.method === "GET" && req.mode === "no-cors" && url.protocol === "https:" &&
+      ART_HOSTS.includes(url.hostname) && /\.(?:webp|jpe?g|png)$/i.test(url.pathname)) {
+    event.respondWith(serveArt(req));
+    return;
+  }
   if (url.origin !== self.location.origin) return;
   event.respondWith(serve(req, url));
 });

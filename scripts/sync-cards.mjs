@@ -12,6 +12,8 @@
  *                one list page per product category + one detail page per card)
  *
  * Output: src/games/<game>/data/catalog.json  { source, syncedAt, count, cards: [...] }
+ * Each row may carry `img` (official card image URL as published by the source) and,
+ * for Fusion World leaders, `img2` (awakened back side). URLs are copied, never built.
  * Card stats are copied verbatim from the source — nothing is invented. Rows that
  * cannot be parsed are skipped and reported.
  *
@@ -132,6 +134,8 @@ function toOPRow(c, warn) {
   if (c.sub_types) row.ty = String(c.sub_types).trim();
   if (c.attribute) row.at = String(c.attribute).trim();
   if (text) row.e = text;
+  const img = String(c.card_image ?? "").trim();
+  if (/^https:\/\/[^\s"']+\.(?:jpe?g|png|webp)$/i.test(img)) row.img = img;
   return row;
 }
 
@@ -203,7 +207,28 @@ function fwCells(html) {
   return cells;
 }
 
-function parseFWDetail(number, html, warn) {
+/**
+ * Official card image URLs from a detail page: `<img src="../../images/cards/card/en/<no>_f.webp">`
+ * (front) and `…_b.webp` (leader back). Resolved against the detail page URL.
+ */
+function fwImages(number, html, pageUrl) {
+  const out = {};
+  for (const m of html.matchAll(/<img[^>]+src="([^"]*\/images\/cards\/card\/[^"]+)"/g)) {
+    let url;
+    try {
+      url = new URL(m[1], pageUrl).href;
+    } catch {
+      continue;
+    }
+    const file = url.split("/").pop() ?? "";
+    if (!file.toUpperCase().startsWith(number.toUpperCase())) continue;
+    if (/_b\.\w+$/i.test(file)) out.back ??= url;
+    else out.front ??= url;
+  }
+  return out;
+}
+
+function parseFWDetail(number, html, warn, pageUrl = `${FW_BASE}detail.php?card_no=${encodeURIComponent(number)}`) {
   const nameFront = /<h1 class="cardName is-front">([^<]*)<\/h1>/.exec(html)?.[1];
   const nameBack = /<h1 class="cardName is-back">([^<]*)<\/h1>/.exec(html)?.[1];
   const nameAny = /<h1 class="cardName[^"]*">([^<]*)<\/h1>/.exec(html)?.[1];
@@ -242,6 +267,9 @@ function parseFWDetail(number, html, warn) {
     if (/\[When Attacking\][^[]*?draw 1 card/i.test(e ?? "")) row.doa = 1;
   }
   if (colors.length > 1) row.cs = colors;
+  const imgs = fwImages(number, html, pageUrl);
+  if (imgs.front) row.img = imgs.front;
+  if (t === "LEADER" && imgs.back) row.img2 = imgs.back;
   return row;
 }
 
@@ -289,7 +317,7 @@ async function syncFusionWorld() {
 
 // ─────────────────────────────────────────────────────────────────── main ──
 
-export { parseFWDetail, toOPRow };
+export { parseFWDetail, toOPRow, fwImages };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const which = process.argv[2] ?? "all";

@@ -5,3 +5,7 @@ out
 *.tsbuildinfo
 next-env.d.ts
 .npm-cache
+screenshots/
+*-screenshots/
+playwright-report/
+test-results/
