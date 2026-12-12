@@ -103,7 +103,15 @@ The app is a **pure static site** in `out/`, with no backend.
 
 - **Vercel:** import the repo. The framework preset is Next.js and the build command is `npm run build`. Vercel detects `output: "export"` and serves `out/`. Or run `npx vercel --prod`.
 - **Netlify / Cloudflare Pages / GitHub Pages / S3:** set the build command to `npm run build` and the publish directory to `out`.
-  - The site must be served from the domain root (`/`). For a sub-path (e.g. GitHub project pages), set `basePath` in `next.config.ts` and update the `sw.js` scope and the `manifest.json` paths.
+  - The site is served from the domain root (`/`) by default.
+- **GitHub Pages** (live at <https://daluie287.github.io/tcg-goldfish/>): the site lives under the sub-path `/tcg-goldfish/`, so build with the base path set:
+
+  ```bash
+  npm run build:pages    # NEXT_PUBLIC_BASE_PATH=/tcg-goldfish → out/ (adds .nojekyll)
+  npm run deploy:pages   # build:pages + push out/ to the gh-pages branch (scripts/deploy-pages.mjs)
+  ```
+
+  `NEXT_PUBLIC_BASE_PATH` (empty by default) sets the Next.js `basePath` and prefixes the manifest/icon links, the service worker registration and the precache list. `manifest.json` uses relative paths, so it works at either location. Pages is configured to serve the `gh-pages` branch from `/`; no GitHub Actions workflow is used.
 - The service worker needs **HTTPS** (or `localhost`).
 
 ## Install on iPhone & use offline

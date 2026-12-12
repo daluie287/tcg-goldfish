@@ -38,7 +38,8 @@ async function serve(request, url) {
   try {
     return await fetch(request);
   } catch {
-    if (navigation) return (await cache.match("/")) || new Response("Offline", { status: 503 });
+    // The app shell lives at the registration scope ("/" or "/tcg-goldfish/").
+    if (navigation) return (await cache.match(new URL(self.registration.scope).pathname)) || new Response("Offline", { status: 503 });
     return new Response(null, { status: 504 });
   }
 }

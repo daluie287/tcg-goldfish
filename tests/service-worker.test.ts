@@ -24,6 +24,7 @@ function worker() {
   runInNewContext(readFileSync("public/sw.js", "utf8").replace("__CACHE_VERSION__", "current"), {
     self: {
       location: { origin },
+      registration: { scope: `${origin}/` },
       __PRECACHE_MANIFEST: manifest,
       addEventListener: (name: string, listener: (event: object) => void) => { handlers[name] = listener; },
       clients: { claim: vi.fn() },

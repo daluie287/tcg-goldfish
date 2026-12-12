@@ -18,6 +18,8 @@ Phase 1 covers Dragon Ball Super Fusion World. Phase 2 adds the One Piece Card G
 | Lint | `npm run lint` |
 | Types | `npm run typecheck` (or `npx tsc --noEmit`) |
 | Static build | `npm run build` (next build + `scripts/postbuild-sw.mjs`) |
+| GitHub Pages build | `npm run build:pages` (same, with `NEXT_PUBLIC_BASE_PATH=/tcg-goldfish`) |
+| Deploy to GitHub Pages | `npm run deploy:pages` (builds, then pushes `out/` to `gh-pages` via a temp worktree; live at https://daluie287.github.io/tcg-goldfish/) |
 | Serve build | `npm start` (serves `out/` on port 3210) |
 | E2E QA (after build) | `npm run e2e` (headless `/usr/bin/google-chrome` via `qa/e2e.mjs`; own static server on a free port 3200-3299; screenshots → `../tcg-goldfish-screenshots/`) |
 | Regenerate icons | `npm run icons` |
@@ -186,4 +188,5 @@ Users can also add or override cards per deck at runtime in the deck builder, st
     - Two-sided: board ids prefixed `p1-`/`p2-`, plus `match-battle`, `battle-attacker`, `battle-defender`, `match-counter-option`, `match-counter-total`, `match-battle-result`, `match-battle-resolve`.
     - Lab: `counter-dist`, `counter-summary`.
 - The service worker is registered only in production. `public/sw.js` is a template; `scripts/postbuild-sw.mjs` injects the precache list and a content-hash version into `out/sw.js`.
+- Sub-path hosting: `NEXT_PUBLIC_BASE_PATH` (e.g. `/tcg-goldfish`) drives `basePath` in `next.config.ts`, `src/core/base-path.ts` (manifest + icon metadata, SW registration) and the precache URLs in `scripts/postbuild-sw.mjs`. `next/link` hrefs are prefixed by Next automatically. Keep raw root-relative asset paths going through `withBasePath()`. The SW offline fallback uses its registration scope, and `manifest.json` uses relative paths. `postbuild-sw.mjs` also writes `out/.nojekyll`. Do not edit `.github/workflows/` unless the push token has `workflow` scope.
 - Git: commit locally on feature branches. Collaborators (David, Alan and their agents) work through GitHub PRs.

@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "next dev -p 3200",
     "build": "next build && node scripts/postbuild-sw.mjs",
+    "build:pages": "NEXT_PUBLIC_BASE_PATH=/tcg-goldfish next build && NEXT_PUBLIC_BASE_PATH=/tcg-goldfish node scripts/postbuild-sw.mjs",
+    "deploy:pages": "npm run build:pages && node scripts/deploy-pages.mjs",
     "start": "node scripts/serve.mjs",
     "lint": "eslint .",
     "test": "vitest run",
