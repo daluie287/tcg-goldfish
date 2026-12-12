@@ -14,7 +14,8 @@ import {
 } from "../engine";
 import { FW_RULES } from "../rules";
 import type { FWAction, FWPlayerState } from "../types";
-import { CardTile, k } from "./CardTile";
+import { Hud, Sheet } from "@/components/BoardControls";
+import { CardTile, DeckArt, InspectButton, k } from "@/components/CardTile";
 
 export interface PlayerBoardProps {
   state: FWPlayerState;
@@ -29,7 +30,7 @@ export interface PlayerBoardProps {
 
 function Zone({ title, right, children, testId }: { title: string; right?: React.ReactNode; children: React.ReactNode; testId?: string }) {
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-2" data-testid={testId}>
+    <section className="zone rounded-xl border border-slate-800 bg-slate-900/60 p-2" data-testid={testId}>
       <div className="mb-1 flex min-h-8 flex-wrap items-center justify-between gap-1">
         <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400">{title}</h3>
         <div className="flex flex-wrap items-center gap-1">{right}</div>
@@ -60,13 +61,14 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
   };
 
   return (
-    <div className={`flex flex-col gap-2 ${active ? "" : "opacity-90"}`} data-testid={t("board")}>
+    <div className={`game-board flex flex-col gap-2 ${active ? "" : "opacity-90"}`} data-testid={t("board")}>
       {label && (
         <div className="flex items-center justify-between px-1">
           <span className={`min-w-0 truncate text-sm font-black ${active ? "text-orange-400" : "text-slate-400"}`}>
             {label} · {s.deckName}
           </span>
           <span className="flex items-center gap-2 text-xs text-slate-400">
+            <DeckArt cards={Object.values(s.cards)} />
             {showMulligan && canMulligan(s) && (
               <Btn small data-testid={t("board-mulligan")} onClick={() => act({ type: "MULLIGAN" })}>
                 Mulligan
@@ -84,19 +86,19 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
       )}
 
       {/* Leader / life / deck / drop */}
-      <Zone title="Leader">
-        <div className="flex gap-2">
+      <section className="leader-zone">
           <CardTile
-            card={{ ...leader, name: leaderName(s), power: leaderBasePower(s) }}
+            card={leader}
+            awakened={s.leader.awakened}
             rested={s.leader.rested}
             buff={s.leader.buff}
             testId={t("leader")}
             onClick={() => act({ type: "TOGGLE_LEADER_REST" })}
             title={`${leaderName(s)}\n${s.leader.awakened ? (leader.awakenedEffect ?? "") : leader.effect}`}
           />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="leader-info min-w-0">
             <div className="text-sm">
-              <span className="font-bold">{leaderName(s)}</span>{" "}
+              <span data-card-name className="font-bold">{leaderName(s)}</span>{" "}
               {s.leader.awakened && <span className="rounded bg-orange-600 px-1 text-xs font-bold">AWAKENED</span>}
             </div>
             <div className="text-xs text-slate-400" data-testid={t("leader-power")}>
@@ -104,7 +106,37 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
               {s.leader.buff ? ` (buff +${k(s.leader.buff)})` : ""}
             </div>
             <p className="line-clamp-2 text-xs text-slate-300">{s.leader.awakened ? leader.awakenedEffect : leader.effect}</p>
-            <div className="flex flex-wrap gap-1">
+          </div>
+        <div className="leader-counts grid grid-cols-3 gap-1 text-center">
+          <div className="rounded-lg bg-slate-800 p-1">
+            <div className="text-xs text-slate-400">Life</div>
+            <div className="text-xl font-black" data-testid={t("life-count")}>
+              {s.life.length}
+            </div>
+            <Btn small variant="danger" className="w-full" data-testid={t("take-life")} onClick={() => act({ type: "TAKE_LIFE" })}>
+              Damage
+            </Btn>
+          </div>
+          <div className="rounded-lg bg-slate-800 p-1">
+            <div className="text-xs text-slate-400">Deck</div>
+            <div className="text-xl font-black" data-testid={t("deck-count")}>
+              {s.deck.length}
+            </div>
+            <Btn small className="w-full" data-testid={t("deck-open")} onClick={() => setDeckOpen(true)}>
+              Peek
+            </Btn>
+          </div>
+          <div className="rounded-lg bg-slate-800 p-1">
+            <div className="text-xs text-slate-400">Drop</div>
+            <div className="text-xl font-black" data-testid={t("drop-count")}>
+              {s.drop.length}
+            </div>
+            <Btn small className="w-full" data-testid={t("drop-open")} onClick={() => setDropOpen(true)}>
+              View
+            </Btn>
+          </div>
+        </div>
+            <div className="leader-actions flex flex-wrap gap-1">
               <Btn small variant="primary" data-testid={t("leader-attack")} disabled={!active || !s.turn || (s.goingFirst && s.turn === 1) || s.leader.rested} onClick={() => act({ type: "LEADER_ATTACK" })}>
                 Attack
               </Btn>
@@ -128,40 +160,10 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
                 />
                 Draw on attack
               </label>
+              <InspectButton card={leader} awakened={s.leader.awakened} />
             </div>
-          </div>
-        </div>
-        <div className="mt-2 grid grid-cols-3 gap-1 text-center">
-          <div className="rounded-lg bg-slate-800 p-1">
-            <div className="text-xs text-slate-400">Life</div>
-            <div className="text-xl font-black" data-testid={t("life-count")}>
-              {s.life.length}
-            </div>
-            <Btn small variant="danger" className="w-full" data-testid={t("take-life")} onClick={() => act({ type: "TAKE_LIFE" })}>
-              Take dmg
-            </Btn>
-          </div>
-          <div className="rounded-lg bg-slate-800 p-1">
-            <div className="text-xs text-slate-400">Deck</div>
-            <div className="text-xl font-black" data-testid={t("deck-count")}>
-              {s.deck.length}
-            </div>
-            <Btn small className="w-full" data-testid={t("deck-open")} onClick={() => setDeckOpen(true)}>
-              Peek/Search
-            </Btn>
-          </div>
-          <div className="rounded-lg bg-slate-800 p-1">
-            <div className="text-xs text-slate-400">Drop</div>
-            <div className="text-xl font-black" data-testid={t("drop-count")}>
-              {s.drop.length}
-            </div>
-            <Btn small className="w-full" data-testid={t("drop-open")} onClick={() => setDropOpen(true)}>
-              View
-            </Btn>
-          </div>
-        </div>
-      </Zone>
-
+      </section>
+      <Hud label={`Combo · ${k(pb.total)} power`} count={s.combo.length}>
       {/* Combo calculator */}
       <Zone
         title="Combo / Battle calc"
@@ -224,9 +226,12 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
           </div>
         )}
       </Zone>
+      </Hud>
+
+
 
       {/* Battle area */}
-      <Zone title={`Battle area (${s.battle.length})`}>
+      <Zone testId={t("battle-area")} title={`Battle area (${s.battle.length})`}>
         {s.battle.length === 0 ? (
           <p className="text-xs text-slate-500">Play battle cards from your hand.</p>
         ) : (
@@ -239,12 +244,13 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
                 buff={b.buff}
                 selected={selBattle === b.uid}
                 testId={t("battle-card")}
-                onClick={() => setSelBattle(selBattle === b.uid ? null : b.uid)}
+                onClick={() => { setSelHand(null); setSelBattle(selBattle === b.uid ? null : b.uid); }}
               />
             ))}
           </div>
         )}
         {battleCard && (
+          <Sheet card={cardOf(s, battleCard.id)} close={() => setSelBattle(null)}>
           <div className="mt-2 flex flex-wrap gap-1 rounded-lg bg-slate-800 p-2" data-testid={t("battle-actions")}>
             <span className="w-full text-xs">
               <b>{cardOf(s, battleCard.id).name}</b> — {cardOf(s, battleCard.id).effect}
@@ -259,11 +265,13 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
             </Btn>
             <Btn small onClick={() => act({ type: "MOVE", uid: battleCard.uid, from: "battle", to: "hand" }, "battle")}>To hand</Btn>
           </div>
+          </Sheet>
         )}
       </Zone>
 
       {/* Energy */}
       <Zone
+        testId={t("energy-area")}
         title={`Energy ${energyActive}/${s.energy.length} active`}
         right={
           <>
@@ -293,20 +301,9 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
             {s.energy.map((e) => {
               const c = cardOf(s, e.id);
               return (
-                <button
-                  key={e.uid}
-                  type="button"
-                  data-testid={t("energy-card")}
-                  data-rested={e.rested ? "true" : "false"}
+                <CardTile key={e.uid} card={c} size="thumb" rested={e.rested} testId={t("energy-card")}
                   onClick={() => act({ type: "TOGGLE_ENERGY", uid: e.uid })}
-                  title={`${c.name} — tap to ${e.rested ? "untap" : "rest"}`}
-                  className={`min-h-11 min-w-11 rounded-md border px-2 text-xs font-bold ${
-                    e.rested ? "border-slate-700 bg-slate-800 text-slate-500 line-through" : "border-emerald-400 bg-emerald-800 text-white"
-                  }`}
-                >
-                  {c.color[0]}
-                  {c.cost}
-                </button>
+                  title={`${c.name} — tap to ${e.rested ? "untap" : "rest"}`} />
               );
             })}
           </div>
@@ -314,32 +311,34 @@ export function PlayerBoard({ state: s, dispatch, idPrefix = "", label, active =
       </Zone>
 
       {/* Hand */}
-      <Zone title={`Hand (${s.hand.length})`}>
-        <div className="flex flex-wrap gap-1.5">
+      <Zone testId={t("hand-zone")} title={`Hand (${s.hand.length})`}>
+        <div className="hand-row flex flex-wrap gap-1.5">
           {s.hand.map((c) => (
             <CardTile
               key={c.uid}
               card={cardOf(s, c.id)}
               selected={selHand === c.uid}
               testId={t("hand-card")}
-              onClick={() => setSelHand(selHand === c.uid ? null : c.uid)}
+              onClick={() => { setSelBattle(null); setSelHand(selHand === c.uid ? null : c.uid); }}
             />
           ))}
         </div>
         {handCard && (
-          <HandActions
+          <Sheet card={cardOf(s, handCard.id)} close={() => setSelHand(null)}>
+            <HandActions
             s={s}
             active={active}
             uid={handCard.uid}
             idPrefix={idPrefix}
             onAction={(a) => act(a, "hand")}
           />
+          </Sheet>
         )}
         {!handCard && s.hand.length > 0 && <p className="mt-1 text-xs text-slate-500">Tap a card for actions (play, charge, combo…).</p>}
       </Zone>
 
       <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-2">
-        <button type="button" className="min-h-11 w-full text-left text-xs font-bold uppercase text-slate-400" onClick={() => setLogOpen(!logOpen)}>
+        <button type="button" className="min-h-11 w-full truncate text-left text-xs font-bold uppercase text-slate-400" onClick={() => setLogOpen(!logOpen)}>
           Log {logOpen ? "▾" : "▸"} <span className="normal-case text-slate-500">{s.log[s.log.length - 1]}</span>
         </button>
         {logOpen && (
@@ -367,7 +366,7 @@ function HandActions({ s, active, uid, idPrefix, onAction }: { s: FWPlayerState;
   return (
     <div className="mt-2 rounded-lg bg-slate-800 p-2" data-testid={t("hand-actions")}>
       <div className="mb-1 text-xs">
-        <b>
+        <b data-card-name>
           {c.number} {c.name}
         </b>{" "}
         · {c.type} · cost {c.cost}
@@ -412,8 +411,9 @@ function CardRow({ s, uid, id, children }: { s: FWPlayerState; uid: string; id: 
   const c = cardOf(s, id);
   return (
     <li className="flex flex-wrap items-center gap-2 border-b border-slate-800 py-1" key={uid}>
+      <CardTile card={c} size="thumb" />
       <span className="min-w-0 flex-1 text-sm">
-        <span className="text-slate-400">{c.number}</span> <b>{c.name}</b>{" "}
+        <span className="text-slate-400">{c.number}</span> <b data-card-name>{c.name}</b>{" "}
         <span className="text-xs text-slate-400">
           {c.color} · {c.cost} · {c.type === "EXTRA" ? "Extra" : k(c.power)}
           {c.comboPower ? ` · +${k(c.comboPower)}` : ""}

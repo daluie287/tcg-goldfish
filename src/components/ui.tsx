@@ -46,11 +46,11 @@ export function Modal({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && (testId === "card-inspect" || !document.querySelector('[data-testid="card-inspect"]'))) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, testId]);
   if (!open) return null;
   const dialog = (
     <div

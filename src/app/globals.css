@@ -33,11 +33,115 @@ textarea {
   font-size: 16px;
 }
 
-/* Imported card and deck names can be longer than the board. */
-main {
-  overflow-wrap: anywhere;
-}
 
 select {
   max-width: 100%;
+}
+
+:root {
+  --dock-height: calc(53px + max(.5rem, env(safe-area-inset-bottom)));
+}
+
+html { scroll-padding-bottom: calc(var(--dock-height) + 12px); }
+[data-card-name], main {
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
+}
+.card-tile { -webkit-touch-callout: none; }
+.card-tile img { pointer-events: none; }
+.game-board > * { min-width: 0; }
+.leader-zone {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+  padding: 12px;
+  background: linear-gradient(125deg, #1a2b46, #111b30 70%);
+  border-radius: 16px;
+  border: 1px solid #2d415d;
+}
+.leader-info > div:first-child { font-size: 17px; margin-bottom: 4px; }
+.leader-info p { margin-top: 8px; }
+.leader-counts, .leader-actions, .leader-zone > p { grid-column: 1 / -1; }
+.leader-counts > div { background: #0c1528; }
+.leader-counts > div > div { display: inline-block; vertical-align: middle; margin: 0 3px; }
+.leader-actions > * { flex-grow: 1; justify-content: center; }
+.leader-actions button, .leader-counts button { font-size: 13px; }
+.zone > div:first-child { min-height: 22px; }
+.zone h3 { color: #b7c9e1; letter-spacing: .08em; }
+.hand-row { gap: 8px; }
+[role=dialog] { padding-bottom: env(safe-area-inset-bottom); }
+
+@media (min-width: 768px) {
+  .solo .game-board {
+    display: grid;
+    grid-template-columns: minmax(350px, 38%) minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+  }
+  .solo .game-board > * { grid-column: 2; }
+  .solo .game-board .leader-zone { grid-column: 1; grid-row: 1 / span 2; }
+  .solo .game-board .hud { grid-column: 1; grid-row: 3 / span 2; }
+  .solo .game-board > [data-testid=game-over] { grid-column: 1 / -1; order: 1; }
+  .solo .zone { padding: 12px; }
+  .solo [data-testid=battle-area] { min-height: 172px; }
+  .solo [data-testid=energy-area] { min-height: 140px; }
+  .solo [data-testid=character-area] .card-tile { width: min(100%, 86px); }
+  [data-testid=split-board] .hud { order: 1; }
+  [data-testid=split-board] .leader-zone { grid-template-columns: auto 1fr 1.5fr; }
+  [data-testid=split-board] .leader-counts { grid-column: auto; }
+  [data-testid=split-board] .leader-info p { -webkit-line-clamp: 3; }
+}
+
+@media (max-width: 767px) {
+  nav.fixed button { font-size: 12px; padding-inline: 2px; height: 44px; line-height: 1.2; }
+  .solo > div:has([data-testid=turn-indicator]) { margin: -6px 0 0; }
+  .game-board { gap: 6px; }
+  .leader-zone { padding: 8px; gap: 6px 10px; }
+  .leader-zone > .card-tile { width: 70px; grid-row: 1 / 3; }
+  .leader-info { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .leader-info > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .leader-info > div:first-child { margin: 0; font-size: 14px; }
+  .leader-info > div:nth-child(2) { flex-shrink: 0; max-width: 40%; }
+  .leader-info p { display: none; }
+  .leader-counts { grid-column: 2; }
+  .leader-counts > div { padding: 0; overflow: hidden; }
+  .leader-counts button, .leader-actions button, .zone button:not(.card-tile) { font-size: 12px; padding-inline: 5px; }
+  .leader-actions label { font-size: 11px; padding-inline: 4px; }
+  .hud-content { margin-top: 6px; max-height: 32dvh; overflow-y: auto; }
+  .zone { padding: 7px; }
+  .zone > div:first-child { min-height: 18px; }
+  .zone h3 { font-size: 11px; }
+  [data-testid$="character-slot"] .card-tile { max-width: 100%; }
+  [data-testid$="stage"][data-filled=false] { display: none; }
+  [data-testid$="battle-area"] { min-height: 134px; }
+  [data-testid$="battle-area"] .card-tile { width: 66px; }
+  [data-testid$="don-area"] > div:first-child > div { flex: 1; flex-wrap: nowrap; }
+  [data-testid$="don-area"] button { flex: 1; }
+  [data-testid$="don-area"] h3 { width: 100%; }
+  [aria-label="DON!! cards"] > span { height: 22px; }
+  .hand-row { gap: 5px; }
+  .hand-row .card-tile { width: min(80px, (100% - 20px) / 5); }
+  .hand-row:has(> :nth-child(6)) .card-tile { width: min(80px, (100% - 25px) / 6); }
+  .hand-row + p { display: none; }
+  .action-sheet {
+    position: fixed;
+    z-index: 39;
+    bottom: var(--dock-height);
+    inset-inline: 0;
+    padding: 12px;
+    background: #16233a;
+    border: 1px solid #47607e;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -12px 54px #0009;
+    max-height: min(62dvh, calc(100dvh - var(--dock-height) - 16px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .action-sheet > div + div { background: transparent; padding: 0; }
+  .action-sheet [data-testid$="hand-actions"] > div:first-child,
+  .action-sheet [data-testid$="battle-actions"] > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .action-sheet button:not(.card-tile) { font-size: 13px; padding-inline: 10px; }
+  .action-sheet .flex-wrap button { flex-grow: 1; }
 }

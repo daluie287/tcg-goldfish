@@ -2,14 +2,14 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Btn, Disclaimer, Modal, TopBar } from "@/components/ui";
-import { deckSize, lookupCard, placeholderCard, resolveCard } from "../card-db";
+import { deckCardMap, deckSize, lookupCard, placeholderCard, resolveCard } from "../card-db";
 import { FW_CARDS } from "../cards";
 import { fwCatalogCard, fwCatalogCards } from "../catalog";
 import { exportDecklist, importDecklist, type ImportResult } from "../import";
 import { FW_RULES } from "../rules";
 import { FW_COLORS, type FWCard, type FWCardType, type FWDeck } from "../types";
 import { validateDeck } from "../validate";
-import { k } from "./CardTile";
+import { CardTile, DeckArt, k } from "@/components/CardTile";
 import { newDeckId, useDecks } from "./useDecks";
 
 const TYPES: FWCardType[] = ["LEADER", "BATTLE", "EXTRA"];
@@ -222,6 +222,7 @@ export function DeckManager() {
           )}
 
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-slate-800 p-2 text-sm">
+            {deck.leader && <CardTile card={resolveCard(deck, deck.leader)} size="thumb" />}
             <span className="font-bold">Leader:</span>
             {editable ? (
               <select
@@ -250,6 +251,7 @@ export function DeckManager() {
             )}
           </div>
 
+          <DeckArt cards={Object.values(deckCardMap(deck))} />
           <div className="mt-2 overflow-x-auto">
             <table className="w-full text-sm" data-testid="deck-table">
               <thead className="text-left text-xs uppercase text-slate-400">
@@ -267,7 +269,9 @@ export function DeckManager() {
                   const c = resolveCard(deck, e.number);
                   return (
                     <tr key={e.number} className="border-t border-slate-800" data-testid="deck-row">
-                      <td className="py-1 pr-1 text-xs text-slate-400">{e.number}</td>
+                      <td className="py-1 pr-2 text-xs text-slate-400">
+                        <div className="flex items-center gap-2"><CardTile card={c} size="thumb" /><span className="hidden sm:inline">{e.number}</span></div>
+                      </td>
                       <td className="min-w-0">
                         <button
                           type="button"
@@ -279,7 +283,7 @@ export function DeckManager() {
                           disabled={!editable && !c}
                           title={c.effect}
                         >
-                          <span className={c.placeholder ? "text-amber-300" : ""}>{c.name}</span>
+                          <span data-card-name className={c.placeholder ? "text-amber-300" : ""}>{c.name}</span>
                           <span className="block text-xs text-slate-500 sm:hidden">
                             {c.color} · {c.cost} · {c.type === "EXTRA" ? "Extra" : k(c.power)} · +{k(c.comboPower)}
                           </span>

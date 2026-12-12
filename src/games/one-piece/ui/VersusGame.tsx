@@ -13,7 +13,8 @@ import { applyMatchAction, createMatch, other, previewBattle, type OPMatchAction
 import { OP_RULES } from "../rules";
 import { OP_KEYS, isSavedVersus, type SavedVersus } from "../storage";
 import type { OPAction, OPDeck, OPTarget } from "../types";
-import { k } from "./CardTile";
+import { Hud } from "@/components/BoardControls";
+import { k } from "@/components/CardTile";
 import { OPBoard, Zone } from "./OPBoard";
 import { useDecks } from "./useDecks";
 
@@ -231,6 +232,7 @@ function MatchBattle({ m, send }: { m: OPMatchState; send: (a: OPMatchAction) =>
 
   return (
     <div className="mb-3">
+      <Hud label="Resolve battle" count={cs.length}>
       <Zone title={`Battle: ${attP} attacks ${defP}`} testId="match-battle">
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="text-xs text-slate-400">
@@ -329,6 +331,7 @@ function MatchBattle({ m, send }: { m: OPMatchState; send: (a: OPMatchAction) =>
           </div>
         )}
       </Zone>
+      </Hud>
     </div>
   );
 }

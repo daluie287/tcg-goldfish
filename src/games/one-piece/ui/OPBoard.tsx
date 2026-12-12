@@ -16,7 +16,8 @@ import {
 } from "../engine";
 import { OP_RULES } from "../rules";
 import type { OPAction, OPPlayerState, OPTarget } from "../types";
-import { CardTile, k } from "./CardTile";
+import { Hud, Sheet } from "@/components/BoardControls";
+import { CardTile, DeckArt, InspectButton, k } from "@/components/CardTile";
 
 export interface OPBoardProps {
   state: OPPlayerState;
@@ -33,7 +34,7 @@ export interface OPBoardProps {
 
 export function Zone({ title, right, children, testId }: { title: ReactNode; right?: ReactNode; children: ReactNode; testId?: string }) {
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-2" data-testid={testId}>
+    <section className="zone rounded-xl border border-slate-800 bg-slate-900/60 p-2" data-testid={testId}>
       <div className="mb-1 flex min-h-8 flex-wrap items-center justify-between gap-1">
         <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400">{title}</h3>
         <div className="flex flex-wrap items-center gap-1">{right}</div>
@@ -70,6 +71,7 @@ function Stepper({ value, onChange, testId, label }: { value: number; onChange: 
 export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = true, showMulligan = false, onUndo }: OPBoardProps) {
   const t = (id: string) => `${idPrefix}${id}`;
   const [selHand, setSelHand] = useState<string | null>(null);
+  const [targetOpen, setTargetOpen] = useState(false);
   const [selTarget, setSelTarget] = useState<OPTarget>("leader");
   const [trashOpen, setTrashOpen] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
@@ -105,13 +107,14 @@ export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = tru
   const slots = Array.from({ length: OP_RULES.maxCharacters }, (_, i) => s.characters[i]);
 
   return (
-    <div className={`flex flex-col gap-2 ${active ? "" : "opacity-90"}`} data-testid={t("board")}>
+    <div className={`game-board flex flex-col gap-2 ${active ? "" : "opacity-90"}`} data-testid={t("board")}>
       {label && (
         <div className="flex items-center justify-between px-1">
           <span className={`min-w-0 truncate text-sm font-black ${active ? "text-sky-400" : "text-slate-400"}`}>
             {label} · {s.deckName}
           </span>
           <span className="flex shrink-0 items-center gap-2 text-xs text-slate-400">
+            <DeckArt cards={Object.values(s.cards)} />
             {showMulligan && canMulligan(s) && (
               <Btn small data-testid={t("board-mulligan")} onClick={() => act({ type: "MULLIGAN" })}>
                 Mulligan
@@ -129,8 +132,7 @@ export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = tru
       )}
 
       {/* Leader / life / deck / trash */}
-      <Zone title="Leader">
-        <div className="flex gap-2">
+      <section className="leader-zone">
           <CardTile
             card={leader}
             rested={s.leader.rested}
@@ -138,11 +140,11 @@ export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = tru
             don={s.leader.don}
             selected={target === "leader"}
             testId={t("leader")}
-            onClick={() => setSelTarget("leader")}
+            onClick={() => { setSelHand(null); setSelTarget("leader"); setTargetOpen(true); }}
           />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="leader-info min-w-0">
             <div className="text-sm">
-              <span className="font-bold">{leader.name}</span>{" "}
+              <span data-card-name className="font-bold">{leader.name}</span>{" "}
               <span className="text-xs text-slate-400">{leader.colors.join("/")}</span>
             </div>
             <div className="text-xs text-slate-400" data-testid={t("leader-power")} data-value={leaderPow.total}>
@@ -151,7 +153,38 @@ export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = tru
               {leaderPow.buff ? ` (buff ${leaderPow.buff > 0 ? "+" : ""}${k(leaderPow.buff)})` : ""}
             </div>
             <p className="line-clamp-2 text-xs text-slate-300">{leader.effect}</p>
-            <div className="flex flex-wrap gap-1">
+          </div>
+        <div className="leader-counts grid grid-cols-3 gap-1 text-center">
+          <div className="rounded-lg bg-slate-800 p-1">
+            <div className="text-xs text-slate-400">Life</div>
+            <div className="text-xl font-black" data-testid={t("life-count")}>
+              {s.life.length}
+            </div>
+            <Btn small variant="danger" className="w-full" data-testid={t("take-life")} onClick={() => act({ type: "TAKE_LIFE", checkTrigger })}>
+              Damage
+            </Btn>
+
+          </div>
+          <div className="rounded-lg bg-slate-800 p-1">
+            <div className="text-xs text-slate-400">Deck</div>
+            <div className="text-xl font-black" data-testid={t("deck-count")}>
+              {s.deck.length}
+            </div>
+            <Btn small className="w-full" data-testid={t("deck-open")} onClick={() => setDeckOpen(true)}>
+              Peek
+            </Btn>
+          </div>
+          <div className="rounded-lg bg-slate-800 p-1">
+            <div className="text-xs text-slate-400">Trash</div>
+            <div className="text-xl font-black" data-testid={t("trash-count")}>
+              {s.trash.length}
+            </div>
+            <Btn small className="w-full" data-testid={t("trash-open")} onClick={() => setTrashOpen(true)}>
+              View
+            </Btn>
+          </div>
+        </div>
+            <div className="leader-actions flex flex-wrap gap-1">
               <Btn
                 small
                 variant="primary"
@@ -165,176 +198,19 @@ export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = tru
               <Btn small data-testid={t("leader-don")} disabled={s.donActive < 1 || !s.myTurn} onClick={() => act({ type: "ATTACH_DON", target: "leader" })}>
                 +DON!!
               </Btn>
+            <label className="flex min-h-11 cursor-pointer items-center justify-center gap-1 text-[11px] text-slate-300">
+              <input type="checkbox" className="h-5 w-5" checked={checkTrigger} data-testid={t("trigger-check")} onChange={(e) => setCheckTrigger(e.target.checked)} />
+              Triggers
+            </label>
+              <InspectButton card={leader} />
             </div>
-          </div>
-        </div>
         {isFirstPlayerTurnOne(s) && (
           <p className="mt-1 rounded bg-amber-900/60 px-2 py-1 text-xs text-amber-200" data-testid={t("attack-warning")}>
             Going first: no attacks on your first turn.
           </p>
         )}
-        <div className="mt-2 grid grid-cols-3 gap-1 text-center">
-          <div className="rounded-lg bg-slate-800 p-1">
-            <div className="text-xs text-slate-400">Life</div>
-            <div className="text-xl font-black" data-testid={t("life-count")}>
-              {s.life.length}
-            </div>
-            <Btn small variant="danger" className="w-full" data-testid={t("take-life")} onClick={() => act({ type: "TAKE_LIFE", checkTrigger })}>
-              Take dmg
-            </Btn>
-            <label className="mt-1 flex min-h-11 cursor-pointer items-center justify-center gap-1 text-[11px] text-slate-300">
-              <input type="checkbox" className="h-5 w-5" checked={checkTrigger} data-testid={t("trigger-check")} onChange={(e) => setCheckTrigger(e.target.checked)} />
-              Triggers
-            </label>
-          </div>
-          <div className="rounded-lg bg-slate-800 p-1">
-            <div className="text-xs text-slate-400">Deck</div>
-            <div className="text-xl font-black" data-testid={t("deck-count")}>
-              {s.deck.length}
-            </div>
-            <Btn small className="w-full" data-testid={t("deck-open")} onClick={() => setDeckOpen(true)}>
-              Peek/Search
-            </Btn>
-          </div>
-          <div className="rounded-lg bg-slate-800 p-1">
-            <div className="text-xs text-slate-400">Trash</div>
-            <div className="text-xl font-black" data-testid={t("trash-count")}>
-              {s.trash.length}
-            </div>
-            <Btn small className="w-full" data-testid={t("trash-open")} onClick={() => setTrashOpen(true)}>
-              View
-            </Btn>
-          </div>
-        </div>
-      </Zone>
-
-      {/* DON!! cost area */}
-      <Zone
-        testId={t("don-area")}
-        title={
-          <span
-            data-testid={t("don-count")}
-            data-active={s.donActive}
-            data-rested={s.donRested}
-            data-deck={s.donDeck}
-            data-field={donOnField(s)}
-          >
-            DON!! {s.donActive} active · {s.donRested} rested · deck {s.donDeck}
-          </span>
-        }
-        right={
-          <>
-            <Btn small data-testid={t("rest-don")} disabled={s.donActive < 1} onClick={() => act({ type: "REST_DON", count: 1 })} title="Rest 1 DON!! (pay a cost)">
-              Rest 1
-            </Btn>
-            <Btn small data-testid={t("unrest-don")} disabled={s.donRested < 1} onClick={() => act({ type: "UNREST_DON", count: 1 })}>
-              Untap 1
-            </Btn>
-            <Btn small data-testid={t("add-don")} disabled={s.donDeck < 1} onClick={() => act({ type: "ADD_DON", count: 1 })} title="Effect: add 1 DON!! from DON!! deck">
-              +1
-            </Btn>
-            <Btn small data-testid={t("return-don")} disabled={s.donActive + s.donRested < 1} onClick={() => act({ type: "RETURN_DON", count: 1 })} title="DON!! −1: return to DON!! deck">
-              −1
-            </Btn>
-          </>
-        }
-      >
-        <div className="flex flex-wrap gap-1" aria-label="DON!! cards">
-          {Array.from({ length: s.donActive }, (_, i) => (
-            <span key={`a${i}`} className="flex h-8 w-7 items-center justify-center rounded border border-yellow-300 bg-yellow-400 text-[10px] font-black text-black">
-              DON
-            </span>
-          ))}
-          {Array.from({ length: s.donRested }, (_, i) => (
-            <span key={`r${i}`} className="flex h-8 w-7 rotate-12 items-center justify-center rounded border border-slate-600 bg-slate-700 text-[10px] font-bold text-slate-400">
-              DON
-            </span>
-          ))}
-          {s.donActive + s.donRested === 0 && <span className="text-xs text-slate-500">{s.turn === 0 ? "DON!! arrive in your DON!! Phase." : "No DON!! in the cost area."}</span>}
-        </div>
-      </Zone>
-
-      {/* Character area + stage */}
-      <Zone title={`Characters (${s.characters.length}/${OP_RULES.maxCharacters})`} testId={t("character-area")}>
-        <div className="grid grid-cols-5 gap-1">
-          {slots.map((ch, i) => (
-            <div
-              key={ch?.uid ?? `empty-${i}`}
-              data-testid={t("character-slot")}
-              data-index={i}
-              data-filled={ch ? "true" : "false"}
-              className="flex min-h-[92px] items-start justify-center rounded-lg border border-dashed border-slate-700"
-            >
-              {ch ? (
-                <CardTile
-                  size="sm"
-                  card={cardOf(s, ch.id)}
-                  rested={ch.rested}
-                  don={ch.don}
-                  power={powerOf(s, ch.uid)!.total}
-                  selected={target === ch.uid}
-                  testId={t("character-card")}
-                  onClick={() => setSelTarget(target === ch.uid ? "leader" : ch.uid)}
-                />
-              ) : (
-                <span className="self-center text-[10px] text-slate-600">{i + 1}</span>
-              )}
-            </div>
-          ))}
-        </div>
-        <div className="mt-2 flex items-center gap-2" data-testid={t("stage")} data-filled={s.stage ? "true" : "false"}>
-          <span className="text-xs font-bold uppercase text-slate-400">Stage</span>
-          {s.stage ? (
-            <>
-              <CardTile size="sm" card={cardOf(s, s.stage.id)} rested={s.stage.rested} testId={t("stage-card")} onClick={() => act({ type: "TOGGLE_REST", target: "stage" })} title="Tap to rest / untap" />
-              <span className="min-w-0 flex-1 text-xs text-slate-300">{cardOf(s, s.stage.id).effect}</span>
-              <Btn small variant="danger" data-testid={t("stage-trash")} onClick={() => act({ type: "MOVE", uid: s.stage!.uid, from: "stage", to: "trash" })}>
-                Trash
-              </Btn>
-            </>
-          ) : (
-            <span className="text-xs text-slate-500">No stage.</span>
-          )}
-        </div>
-
-        {/* Selected target actions */}
-        <div className="mt-2 rounded-lg bg-slate-800 p-2" data-testid={t("target-actions")}>
-          <div className="mb-1 text-xs">
-            <b>{target === "leader" ? `Leader · ${leader.name}` : targetPowOwn.name}</b> · {k(targetPowOwn.base)} base
-            {targetPowOwn.don ? ` + ${targetPowOwn.don} DON!!` : ""}
-            {targetPowOwn.buff ? ` ${targetPowOwn.buff > 0 ? "+" : "−"} ${k(Math.abs(targetPowOwn.buff))} buff` : ""} ={" "}
-            <b className="text-sky-300">{k(targetPowOwn.total)}</b> on your turn
-          </div>
-          <div className="flex flex-wrap gap-1">
-            <Btn small variant="primary" data-testid={t("attack")} disabled={!!attackWhy} title={attackWhy ?? "Rest to attack"} onClick={() => act({ type: "DECLARE_ATTACK", attacker: target })}>
-              Attack
-            </Btn>
-            <Btn small variant="success" data-testid={t("don-attach")} disabled={s.donActive < 1 || !s.myTurn} onClick={() => act({ type: "ATTACH_DON", target })}>
-              +1 DON!!
-            </Btn>
-            <Btn small data-testid={t("toggle-rest")} onClick={() => act({ type: "TOGGLE_REST", target })}>
-              {targetRested ? "Untap" : "Rest"}
-            </Btn>
-            <Btn small data-testid={t("buff-1000")} onClick={() => act({ type: "ADD_BUFF", target, amount: 1000 })}>
-              +1K
-            </Btn>
-            <Btn small data-testid={t("buff--1000")} onClick={() => act({ type: "ADD_BUFF", target, amount: -1000 })}>
-              −1K
-            </Btn>
-            {target !== "leader" && (
-              <>
-                <Btn small variant="danger" data-testid={t("character-ko")} onClick={() => act({ type: "MOVE", uid: target, from: "characters", to: "trash" })}>
-                  K.O. → Trash
-                </Btn>
-                <Btn small onClick={() => act({ type: "MOVE", uid: target, from: "characters", to: "hand" })}>To hand</Btn>
-                <Btn small onClick={() => act({ type: "MOVE", uid: target, from: "characters", to: "deck", position: "bottom" })}>Deck bottom</Btn>
-              </>
-            )}
-          </div>
-          {attackWhy && s.turn > 0 && !targetRested && <p className="mt-1 text-[11px] text-amber-300">{attackWhy}</p>}
-        </div>
-      </Zone>
-
+      </section>
+      <Hud label={`Battle · ${k(targetPowOwn.total)} power · +${k(cTotal)} counter`} count={validCounters.length}>
       {/* Combat / counter calculator */}
       <Zone
         title="Battle & counter calc"
@@ -433,15 +309,149 @@ export function OPBoard({ state: s, dispatch, idPrefix = "", label, active = tru
           </div>
         )}
       </Zone>
+      </Hud>
 
-      {/* Hand */}
-      <Zone title={`Hand (${s.hand.length})`}>
-        <div className="flex flex-wrap gap-1.5">
-          {s.hand.map((c) => (
-            <CardTile key={c.uid} card={cardOf(s, c.id)} selected={selHand === c.uid} testId={t("hand-card")} onClick={() => setSelHand(selHand === c.uid ? null : c.uid)} />
+      {/* Character area + stage */}
+      <Zone title={`Characters (${s.characters.length}/${OP_RULES.maxCharacters})`} testId={t("character-area")}>
+        <div className="grid grid-cols-5 gap-1">
+          {slots.map((ch, i) => (
+            <div
+              key={ch?.uid ?? `empty-${i}`}
+              data-testid={t("character-slot")}
+              data-index={i}
+              data-filled={ch ? "true" : "false"}
+              className="flex min-h-[92px] items-start justify-center rounded-lg border border-dashed border-slate-700"
+            >
+              {ch ? (
+                <CardTile
+                  size="sm"
+                  card={cardOf(s, ch.id)}
+                  rested={ch.rested}
+                  don={ch.don}
+                  power={powerOf(s, ch.uid)!.total}
+                  selected={target === ch.uid}
+                  testId={t("character-card")}
+                  onClick={() => { setSelHand(null); setSelTarget(targetOpen && target === ch.uid ? "leader" : ch.uid); setTargetOpen(!targetOpen || target !== ch.uid); }}
+                />
+              ) : (
+                <span className="self-center text-[10px] text-slate-600">{i + 1}</span>
+              )}
+            </div>
           ))}
         </div>
-        {handCard && <HandActions key={handCard.uid} s={s} uid={handCard.uid} idPrefix={idPrefix} onAction={(a) => act(a, "hand")} />}
+        <div className="mt-2 flex items-center gap-2" data-testid={t("stage")} data-filled={s.stage ? "true" : "false"}>
+          <span className="text-xs font-bold uppercase text-slate-400">Stage</span>
+          {s.stage ? (
+            <>
+              <CardTile size="sm" card={cardOf(s, s.stage.id)} rested={s.stage.rested} testId={t("stage-card")} onClick={() => act({ type: "TOGGLE_REST", target: "stage" })} title="Tap to rest / untap" />
+              <span className="min-w-0 flex-1 text-xs text-slate-300">{cardOf(s, s.stage.id).effect}</span>
+              <Btn small variant="danger" data-testid={t("stage-trash")} onClick={() => act({ type: "MOVE", uid: s.stage!.uid, from: "stage", to: "trash" })}>
+                Trash
+              </Btn>
+            </>
+          ) : (
+            <span className="text-xs text-slate-500">No stage.</span>
+          )}
+        </div>
+
+        <Sheet visible={targetOpen && target === selTarget} close={() => setTargetOpen(false)}
+          card={target === "leader" ? leader : cardOf(s, s.characters.find(c => c.uid === target)!.id)}>
+        <div className="mt-2 rounded-lg bg-slate-800 p-2" data-testid={t("target-actions")}>
+          <div className="mb-1 text-xs">
+            <b>{target === "leader" ? `Leader · ${leader.name}` : targetPowOwn.name}</b> · {k(targetPowOwn.base)} base
+            {targetPowOwn.don ? ` + ${targetPowOwn.don} DON!!` : ""}
+            {targetPowOwn.buff ? ` ${targetPowOwn.buff > 0 ? "+" : "−"} ${k(Math.abs(targetPowOwn.buff))} buff` : ""} ={" "}
+            <b className="text-sky-300">{k(targetPowOwn.total)}</b> on your turn
+          </div>
+          <div className="flex flex-wrap gap-1">
+            <Btn small variant="primary" data-testid={t("attack")} disabled={!!attackWhy} title={attackWhy ?? "Rest to attack"} onClick={() => act({ type: "DECLARE_ATTACK", attacker: target })}>
+              Attack
+            </Btn>
+            <Btn small variant="success" data-testid={t("don-attach")} disabled={s.donActive < 1 || !s.myTurn} onClick={() => act({ type: "ATTACH_DON", target })}>
+              +1 DON!!
+            </Btn>
+            <Btn small data-testid={t("toggle-rest")} onClick={() => act({ type: "TOGGLE_REST", target })}>
+              {targetRested ? "Untap" : "Rest"}
+            </Btn>
+            <Btn small data-testid={t("buff-1000")} onClick={() => act({ type: "ADD_BUFF", target, amount: 1000 })}>
+              +1K
+            </Btn>
+            <Btn small data-testid={t("buff--1000")} onClick={() => act({ type: "ADD_BUFF", target, amount: -1000 })}>
+              −1K
+            </Btn>
+            {target !== "leader" && (
+              <>
+                <Btn small variant="danger" data-testid={t("character-ko")} onClick={() => act({ type: "MOVE", uid: target, from: "characters", to: "trash" })}>
+                  K.O. → Trash
+                </Btn>
+                <Btn small onClick={() => act({ type: "MOVE", uid: target, from: "characters", to: "hand" })}>To hand</Btn>
+                <Btn small onClick={() => act({ type: "MOVE", uid: target, from: "characters", to: "deck", position: "bottom" })}>Deck bottom</Btn>
+              </>
+            )}
+          </div>
+          {attackWhy && s.turn > 0 && !targetRested && <p className="mt-1 text-[11px] text-amber-300">{attackWhy}</p>}
+        </div>
+        </Sheet>
+      </Zone>
+
+
+
+      {/* DON!! cost area */}
+      <Zone
+        testId={t("don-area")}
+        title={
+          <span
+            data-testid={t("don-count")}
+            data-active={s.donActive}
+            data-rested={s.donRested}
+            data-deck={s.donDeck}
+            data-field={donOnField(s)}
+          >
+            DON!! {s.donActive} active · {s.donRested} rested · deck {s.donDeck}
+          </span>
+        }
+        right={
+          <>
+            <Btn small data-testid={t("rest-don")} disabled={s.donActive < 1} onClick={() => act({ type: "REST_DON", count: 1 })} title="Rest 1 DON!! (pay a cost)">
+              Rest 1
+            </Btn>
+            <Btn small data-testid={t("unrest-don")} disabled={s.donRested < 1} onClick={() => act({ type: "UNREST_DON", count: 1 })}>
+              Untap 1
+            </Btn>
+            <Btn small data-testid={t("add-don")} disabled={s.donDeck < 1} onClick={() => act({ type: "ADD_DON", count: 1 })} title="Effect: add 1 DON!! from DON!! deck">
+              +1
+            </Btn>
+            <Btn small data-testid={t("return-don")} disabled={s.donActive + s.donRested < 1} onClick={() => act({ type: "RETURN_DON", count: 1 })} title="DON!! −1: return to DON!! deck">
+              −1
+            </Btn>
+          </>
+        }
+      >
+        <div className="flex flex-wrap gap-1" aria-label="DON!! cards">
+          {Array.from({ length: s.donActive }, (_, i) => (
+            <span key={`a${i}`} className="flex h-8 w-7 items-center justify-center rounded border border-yellow-300 bg-yellow-400 text-[10px] font-black text-black">
+              DON
+            </span>
+          ))}
+          {Array.from({ length: s.donRested }, (_, i) => (
+            <span key={`r${i}`} className="flex h-8 w-7 rotate-12 items-center justify-center rounded border border-slate-600 bg-slate-700 text-[10px] font-bold text-slate-400">
+              DON
+            </span>
+          ))}
+          {s.donActive + s.donRested === 0 && <span className="text-xs text-slate-500">{s.turn === 0 ? "DON!! arrive in your DON!! Phase." : "No DON!! in the cost area."}</span>}
+        </div>
+      </Zone>
+
+      {/* Hand */}
+      <Zone testId={t("hand-zone")} title={`Hand (${s.hand.length})`}>
+        <div className="hand-row flex flex-wrap gap-1.5">
+          {s.hand.map((c) => (
+            <CardTile key={c.uid} card={cardOf(s, c.id)} selected={selHand === c.uid} testId={t("hand-card")} onClick={() => { setTargetOpen(false); setSelHand(selHand === c.uid ? null : c.uid); }} />
+          ))}
+        </div>
+        {handCard && <Sheet card={cardOf(s, handCard.id)} close={() => setSelHand(null)}>
+            <HandActions key={handCard.uid} s={s} uid={handCard.uid} idPrefix={idPrefix} onAction={(a) => act(a, "hand")} />
+          </Sheet>}
         {!handCard && s.hand.length > 0 && <p className="mt-1 text-xs text-slate-500">Tap a card for actions (play, discard, deck…).</p>}
       </Zone>
 
@@ -490,7 +500,7 @@ function HandActions({ s, uid, idPrefix, onAction }: { s: OPPlayerState; uid: st
   return (
     <div className="mt-2 rounded-lg bg-slate-800 p-2" data-testid={t("hand-actions")}>
       <div className="mb-1 text-xs">
-        <b>
+        <b data-card-name>
           {c.number} {c.name}
         </b>{" "}
         · {c.type} · {c.colors.join("/") || "—"} · cost {c.cost}
@@ -537,8 +547,9 @@ function CardRow({ s, id, children }: { s: OPPlayerState; id: string; children: 
   const c = cardOf(s, id);
   return (
     <li className="flex flex-wrap items-center gap-2 border-b border-slate-800 py-1">
+      <CardTile card={c} size="thumb" />
       <span className="min-w-0 flex-1 text-sm">
-        <span className="text-slate-400">{c.number}</span> <b>{c.name}</b>{" "}
+        <span className="text-slate-400">{c.number}</span> <b data-card-name>{c.name}</b>{" "}
         <span className="text-xs text-slate-400">
           {c.colors.join("/")} · {c.cost} · {c.type === "CHARACTER" ? k(c.power) : c.type.toLowerCase()}
           {counterValue(c) ? ` · +${k(counterValue(c))}` : ""}

@@ -2,14 +2,14 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Btn, Disclaimer, Modal, TopBar } from "@/components/ui";
-import { deckSize, leaderLife, lookupCard, placeholderCard, resolveCard } from "../card-db";
+import { deckCardMap, deckSize, leaderLife, lookupCard, placeholderCard, resolveCard } from "../card-db";
 import { OP_CARDS } from "../cards";
 import { opCatalogCard, opCatalogCards } from "../catalog";
 import { exportDecklist, importDecklist, type ImportResult } from "../import";
 import { OP_RULES } from "../rules";
 import { OP_COLORS, OP_TYPES, type OPCard, type OPCardType, type OPColor, type OPDeck } from "../types";
 import { validateDeck } from "../validate";
-import { k } from "./CardTile";
+import { CardTile, DeckArt, k } from "@/components/CardTile";
 import { newDeckId, useDecks } from "./useDecks";
 
 export function DeckManager() {
@@ -225,6 +225,7 @@ export function DeckManager() {
           )}
 
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-slate-800 p-2 text-sm">
+            {deck.leader && <CardTile card={resolveCard(deck, deck.leader)} size="thumb" />}
             <span className="font-bold">Leader:</span>
             {editable ? (
               <select className="min-h-11 min-w-[14rem] flex-1 rounded-lg bg-slate-900 px-2" value={deck.leader} data-testid="leader-select" onChange={(e) => update({ leader: e.target.value })}>
@@ -259,6 +260,7 @@ export function DeckManager() {
             )}
           </div>
 
+          <DeckArt cards={Object.values(deckCardMap(deck))} />
           <div className="mt-2 overflow-x-auto">
             <table className="w-full text-sm" data-testid="deck-table">
               <thead className="text-left text-xs uppercase text-slate-400">
@@ -277,7 +279,9 @@ export function DeckManager() {
                   const counter = c.type === "CHARACTER" ? c.counter : (c.eventCounter ?? 0);
                   return (
                     <tr key={e.number} className="border-t border-slate-800" data-testid="deck-row">
-                      <td className="py-1 pr-1 text-xs text-slate-400">{e.number}</td>
+                      <td className="py-1 pr-2 text-xs text-slate-400">
+                        <div className="flex items-center gap-2"><CardTile card={c} size="thumb" /><span className="hidden sm:inline">{e.number}</span></div>
+                      </td>
                       <td className="min-w-0">
                         <button
                           type="button"
@@ -288,7 +292,7 @@ export function DeckManager() {
                           }}
                           title={c.effect}
                         >
-                          <span className={c.placeholder ? "text-amber-300" : ""}>{c.name}</span>
+                          <span data-card-name className={c.placeholder ? "text-amber-300" : ""}>{c.name}</span>
                           {c.trigger && <span className="ml-1 rounded bg-amber-400 px-1 text-[10px] font-black text-black">T</span>}
                           <span className="block text-xs text-slate-500 sm:hidden">
                             {c.type.toLowerCase()} · {c.cost} · {c.type === "CHARACTER" ? k(c.power) : "—"}

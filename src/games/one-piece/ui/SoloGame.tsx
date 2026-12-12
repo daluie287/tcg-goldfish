@@ -1,4 +1,5 @@
 "use client";
+import { DeckArt } from "@/components/CardTile";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -81,7 +82,7 @@ export function SoloGame() {
           </Link>
         }
       />
-      <main className="mx-auto max-w-3xl px-2 pt-2">
+      <main className="solo mx-auto max-w-6xl px-2 pt-2">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <select
             className="min-h-11 min-w-0 flex-1 rounded-lg bg-slate-800 px-2"
@@ -120,10 +121,11 @@ export function SoloGame() {
           </div>
         </div>
         <div className="mb-2 flex items-center justify-between gap-2 text-sm">
-          <span data-testid="turn-indicator">
-            {s.turn === 0 ? "Setup — mulligan or start turn 1" : `Turn ${s.turn}`} · DON!! {s.donActive}/{s.donActive + s.donRested}
+          <span className="rounded-full bg-slate-800 px-3 py-1 text-xs font-bold" data-testid="turn-indicator">
+            {s.turn === 0 ? "Setup" : `Turn ${s.turn}`} · DON!! {s.donActive}/{s.donActive + s.donRested}
           </span>
-          <span className="hidden text-xs text-slate-500 sm:inline">Keys: D draw · N next turn · M mulligan · Z undo · R reset</span>
+          <DeckArt cards={Object.values(s.cards)} />
+          <span className="hidden text-xs text-slate-500 lg:inline">Keys: D draw · N next turn · M mulligan · Z undo · R reset</span>
         </div>
         <OPBoard key={game} state={s} dispatch={dispatch} onUndo={doUndo} />
         <div className="mt-3">
