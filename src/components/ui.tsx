@@ -97,7 +97,7 @@ export function TopBar({ title, back = "/", right }: { title: string; back?: str
 export function Disclaimer() {
   return (
     <p className="text-xs text-amber-300/80" data-testid="data-disclaimer">
-      Card text &amp; stats are concise reference data for practice and may differ from the printed cards. Edit any card in Decks.
+      Card data comes from the bundled card catalog (unofficial; may lag errata or new sets). Unknown cards are editable placeholders. Edit any card in Decks.
     </p>
   );
 }

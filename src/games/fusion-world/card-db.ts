@@ -1,4 +1,5 @@
 import { FW_CARD_INDEX } from "./cards";
+import { fwCatalogCard } from "./catalog";
 import type { FWCard, FWDeck } from "./types";
 
 export function placeholderCard(number: string, name?: string): FWCard {
@@ -25,11 +26,14 @@ export function placeholderLeader(number: string, name?: string): FWCard {
   };
 }
 
-/** Custom overrides win over the built-in reference DB. */
+/**
+ * Lookup order: the deck's custom overrides → the bundled real card catalog
+ * (once loaded, see `loadFWCatalog`) → the small hand-written fallback DB.
+ */
 export function lookupCard(deck: Pick<FWDeck, "customCards"> | undefined, number: string): FWCard | undefined {
   const custom = deck?.customCards;
   if (custom && Object.hasOwn(custom, number)) return custom[number];
-  return Object.hasOwn(FW_CARD_INDEX, number) ? FW_CARD_INDEX[number] : undefined;
+  return fwCatalogCard(number) ?? (Object.hasOwn(FW_CARD_INDEX, number) ? FW_CARD_INDEX[number] : undefined);
 }
 
 export function resolveCard(deck: Pick<FWDeck, "customCards"> | undefined, number: string): FWCard {

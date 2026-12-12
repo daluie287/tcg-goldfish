@@ -1,6 +1,5 @@
 import { mergeEntries, parseDecklist, type ParseError } from "@/core/decklist-parser";
 import { lookupCard, placeholderCard, placeholderLeader } from "./card-db";
-import { FW_CARD_INDEX } from "./cards";
 import type { FWCard, FWDeck } from "./types";
 
 /** Fusion World numbers: FB01-001, FS01-01, FP-001, SB01-001, P-012 … */
@@ -24,7 +23,7 @@ export function importDecklist(text: string, name: string, id: string): ImportRe
   const placeholders: string[] = [];
   const entries = mergeEntries(parsed.entries);
 
-  const isLeaderNumber = (num: string) => FW_CARD_INDEX[num]?.type === "LEADER";
+  const isLeaderNumber = (num: string) => lookupCard(undefined, num)?.type === "LEADER";
   const leaderEntry = entries.find((e) => e.leader) ?? entries.find((e) => isLeaderNumber(e.number));
   if (!leaderEntry && entries.length > 0) {
     warnings.push("No leader line found — choose a leader in the builder.");

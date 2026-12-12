@@ -487,12 +487,12 @@ async function opSolo() {
     });
 
     await step("take life onto a [Trigger] card: modal, Undo from modal, add to hand", async () => {
-      // Put Nico Robin (OP01-017, [Trigger]) on top of Life via deck search → hand → To life.
-      const robin = page.locator('[data-testid="hand-card"][title^="OP01-017"]');
+      // Put Gum-Gum Fire-Fist Pistol Red Hawk (OP01-026, real [Trigger]) on top of Life via deck search → hand → To life.
+      const robin = page.locator('[data-testid="hand-card"][title^="OP01-026"]');
       if ((await robin.count()) === 0) {
         await tid(page, "deck-open").click();
         await tid(page, "deck-tab-search").click();
-        await tid(page, "deck-search").fill("OP01-017");
+        await tid(page, "deck-search").fill("OP01-026");
         await tid(page, "deck-modal").getByRole("button", { name: "To hand" }).first().click();
         await tid(page, "modal-close").click();
       }
@@ -559,6 +559,17 @@ async function opVersus() {
       assert(/Imported 50 cards \+ leader OP01-001/.test(result), `import result: ${result}`);
       eq(await count(page, "deck-import-error"), 0, "import errors");
       assert(/legal/i.test(await text(page, "deck-legal")), "imported deck is legal");
+    });
+
+    await step("quick-add auto-fills real stats from the bundled catalog", async () => {
+      await tid(page, "quick-add").click();
+      await tid(page, "card-number").fill("OP01-016");
+      await tid(page, "card-catalog-hit").waitFor();
+      eq(await tid(page, "card-name").inputValue(), "Nami", "catalog name");
+      eq(await tid(page, "card-cost").inputValue(), "1", "catalog cost");
+      await tid(page, "card-number").fill("OP99-001");
+      eq(await count(page, "card-catalog-hit"), 0, "unknown code is not a catalog hit");
+      await tid(page, "modal-close").click();
     });
 
     await step("imported deck is selectable in two-sided mode", async () => {

@@ -17,6 +17,10 @@ export interface FWCard {
   /** Combo power when played to the Combo Area: 0, 5000 or 10000. */
   comboPower: number;
   effect: string;
+  /** Special traits, e.g. "Saiyan/Universe 7" (catalog data). */
+  traits?: string;
+  /** Specified cost colour icons, e.g. "RR" (catalog data). */
+  specifiedCost?: string;
   /** Leader back side. */
   awakenedName?: string;
   awakenedPower?: number;

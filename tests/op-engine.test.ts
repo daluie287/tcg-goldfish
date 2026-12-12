@@ -319,7 +319,7 @@ describe("life & triggers", () => {
     expect(r.pendingTrigger).toBeNull();
   });
   it("trigger card is revealed and waits for a choice; other damage blocked meanwhile", () => {
-    const s = withLife(fresh(), ["ST01-014", "OP01-017", "OP01-016"]);
+    const s = withLife(fresh(), ["ST01-014", "ST01-002", "OP01-016"]);
     const r = run(s, { type: "TAKE_LIFE" });
     expect(r.pendingTrigger?.uid).toBe("l0");
     expect(r.life).toHaveLength(2);
@@ -337,7 +337,7 @@ describe("life & triggers", () => {
     // character "Play this card" trigger
     const r2 = run(act, { type: "TAKE_LIFE" });
     const played = run(r2, { type: "RESOLVE_TRIGGER", choice: "play" });
-    expect(played.characters.map((c) => c.id)).toEqual(["OP01-017"]);
+    expect(played.characters.map((c) => c.id)).toEqual(["ST01-002"]);
     expect(applyAction(played, { type: "RESOLVE_TRIGGER", choice: "hand" }).error).toBeDefined();
   });
   it("checkTrigger: false skips the reveal", () => {
@@ -427,12 +427,12 @@ it("rejects invalid counts without moving cards, corrupting DON!! or creating un
 it("can replace a character on a full board when playing a life trigger", () => {
   let s = withHand(startTurns(fresh(false), 1), Array(5).fill("OP01-016"));
   for (const { uid } of s.hand) s = run(s, { type: "PLAY_CARD", uid });
-  s = run(withLife(s, ["OP01-017"]), { type: "ATTACH_DON", target: "t0" }, { type: "TAKE_LIFE" });
+  s = run(withLife(s, ["ST01-002"]), { type: "ATTACH_DON", target: "t0" }, { type: "TAKE_LIFE" });
   expect(reduce(s, { type: "RESOLVE_TRIGGER", choice: "play" })).toBe(s);
   expect(reduce(s, { type: "RESOLVE_TRIGGER", choice: "play", replaceUid: "bad" })).toBe(s);
   const result = run(s, { type: "RESOLVE_TRIGGER", choice: "play", replaceUid: "t0" });
   expect(result.characters).toHaveLength(5);
-  expect(result.characters.at(-1)?.id).toBe("OP01-017");
+  expect(result.characters.at(-1)?.id).toBe("ST01-002");
   expect(result.trash.at(-1)?.uid).toBe("t0");
   expect(result.pendingTrigger).toBeNull();
   expect(result.donRested).toBe(1);

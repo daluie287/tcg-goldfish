@@ -1,4 +1,5 @@
 import { OP_CARD_INDEX } from "./cards";
+import { opCatalogCard } from "./catalog";
 import { OP_RULES } from "./rules";
 import type { OPCard, OPDeck } from "./types";
 
@@ -26,11 +27,14 @@ export function leaderLife(leader: Pick<OPCard, "colors" | "life">): number {
   return leader.colors.length >= 2 ? OP_RULES.lifeMultiColor : OP_RULES.lifeSingleColor;
 }
 
-/** Custom overrides win over the built-in reference DB. */
+/**
+ * Lookup order: the deck's custom overrides → the bundled real card catalog
+ * (once loaded, see `loadOPCatalog`) → the small hand-written fallback DB.
+ */
 export function lookupCard(deck: Pick<OPDeck, "customCards"> | undefined, number: string): OPCard | undefined {
   const custom = deck?.customCards;
   if (custom && Object.hasOwn(custom, number)) return custom[number];
-  return Object.hasOwn(OP_CARD_INDEX, number) ? OP_CARD_INDEX[number] : undefined;
+  return opCatalogCard(number) ?? (Object.hasOwn(OP_CARD_INDEX, number) ? OP_CARD_INDEX[number] : undefined);
 }
 
 export function resolveCard(deck: Pick<OPDeck, "customCards"> | undefined, number: string): OPCard {

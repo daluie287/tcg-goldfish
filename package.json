@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "icons": "node scripts/gen-icons.mjs",
     "test:browser": "node --test tests/browser.mjs",
-    "e2e": "node qa/e2e.mjs"
+    "e2e": "node qa/e2e.mjs",
+    "sync-cards": "node scripts/sync-cards.mjs"
   },
   "dependencies": {
     "next": "^16.5.1",

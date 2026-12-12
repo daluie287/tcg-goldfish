@@ -56,14 +56,14 @@ describe("One Piece decklist line formats", () => {
 
 describe("One Piece import", () => {
   it("leader via 'Leader:' prefix + placeholders for unknown numbers", () => {
-    const r = importDecklist("Leader: OP01-001 Roronoa Zoro\n4x OP01-016 Nami\n4x OP09-999 Mystery Pirate\nnot a card", "T", "id1");
+    const r = importDecklist("Leader: OP01-001 Roronoa Zoro\n4x OP01-016 Nami\n4x OP99-999 Mystery Pirate\nnot a card", "T", "id1");
     expect(r.deck.leader).toBe("OP01-001");
     expect(r.deck.main).toEqual([
       { number: "OP01-016", count: 4 },
-      { number: "OP09-999", count: 4 },
+      { number: "OP99-999", count: 4 },
     ]);
-    expect(r.placeholders).toEqual(["OP09-999"]);
-    expect(r.deck.customCards["OP09-999"]).toMatchObject({ name: "Mystery Pirate", placeholder: true, type: "CHARACTER" });
+    expect(r.placeholders).toEqual(["OP99-999"]);
+    expect(r.deck.customCards["OP99-999"]).toMatchObject({ name: "Mystery Pirate", placeholder: true, type: "CHARACTER" });
     expect(r.errors).toHaveLength(1);
   });
   it("infers a known leader number without a header", () => {
@@ -72,11 +72,11 @@ describe("One Piece import", () => {
     expect(r.deck.name).toBe("Imported deck");
   });
   it("OPTCGSim/Egman export: first 1x line is the leader when total is 51 (unknown leader → placeholder leader)", () => {
-    const lines = ["1xOP09-001", ...Array.from({ length: 12 }, (_, i) => `4xOP09-${String(i + 10).padStart(3, "0")}`), "2xOP09-030"];
+    const lines = ["1xOP99-001", ...Array.from({ length: 12 }, (_, i) => `4xOP99-${String(i + 10).padStart(3, "0")}`), "2xOP99-030"];
     const r = importDecklist(lines.join("\n"), "Sim", "x");
     expect(r.errors).toEqual([]);
-    expect(r.deck.leader).toBe("OP09-001");
-    expect(r.deck.customCards["OP09-001"].type).toBe("LEADER");
+    expect(r.deck.leader).toBe("OP99-001");
+    expect(r.deck.customCards["OP99-001"].type).toBe("LEADER");
     expect(deckSize(r.deck)).toBe(50);
     expect(r.warnings).toEqual([]);
   });

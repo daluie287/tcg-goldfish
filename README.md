@@ -41,9 +41,33 @@ A fast, tactile **mock-hand & self-test ("goldfish") simulator** for trading car
 - **Curve Lab:** exact odds for a 5-card opening hand, with one mulligan, and by turn N (going first or second), for a card, a cost bucket, counter characters, a card type or [Trigger] cards. It also shows the cost curve and the character counter distribution (0 / +1K / +2K).
 - Four sample decks: **Red Zoro Aggro** (OP01-001), **Blue/Black Sakazuki Control** (OP05-041, 4 life), **Green Bonney Rest** (OP07-019) and **Purple Luffy Ramp** (OP05-060). Each is 50 cards plus a leader.
 
-> ⚠️ One Piece card numbers are real cards to the best of our knowledge, but the stats, counters, triggers and abbreviated effect text are **reference data for practice**. They may differ from the printed cards or errata, and the sample lists are not tournament-verified. Effects are never automated; resolve them by hand with the board controls.
+> ⚠️ The sample lists are practice lists, not tournament-verified. Effects are never automated; resolve them by hand with the board controls.
 
 Both labs model a mulligan as a fresh, independent opening hand after a miss. The turn tables count subsequent draws only once. The simulator deals Life before mulligans and keeps it in place.
+
+## Card catalogs (offline)
+
+Both games ship a **real card catalog** that is bundled into the static export, so lookups work offline:
+
+| Game | File | Source |
+| --- | --- | --- |
+| Fusion World | `src/games/fusion-world/data/catalog.json` | Official Bandai card list, [dbs-cardgame.com/fw/en/cardlist](https://www.dbs-cardgame.com/fw/en/cardlist/) (every product category, plus one detail page per card) |
+| One Piece | `src/games/one-piece/data/catalog.json` | [optcgapi.com](https://optcgapi.com/) `allSetCards`, `allSTCards` and `allPromos` |
+
+When you import a decklist, or type or paste a number in **Quick-add** (e.g. `FB01-001`, `OP01-016`), the real cost, power, combo power or counter, colour, type and text are filled in. Unknown numbers, such as a set newer than your catalog, still become **editable placeholders**. Your own edits are stored per deck and always win over the catalog.
+
+**Refresh after a new set releases:**
+
+```bash
+npm run sync-cards        # both games (Fusion World takes several minutes: ~2,300 detail pages, 8 at a time)
+npm run sync-cards -- op  # One Piece only
+npm run sync-cards -- fw  # Fusion World only
+npm test                  # catalog tests check the shape, the counts and that the sample decks still resolve
+```
+
+Then commit the regenerated JSON. The script uses Node's built-in `fetch` with no extra dependencies. It retries politely and refuses to overwrite a catalog with fewer than 500 cards. It copies stats verbatim and never invents them.
+
+> ⚠️ **Disclaimer:** card data comes from third-party and official public sources. It is provided for personal practice and may contain errors, or lag behind errata and new releases. TCG Goldfish is an unofficial fan tool and is not affiliated with or endorsed by Bandai, Toei Animation, Shueisha, Bird Studio or Eiichiro Oda. Card names and text belong to their respective owners.
 
 ## Run locally
 

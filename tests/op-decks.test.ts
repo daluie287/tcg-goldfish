@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OP_SAMPLE_DECKS } from "@/games/one-piece/decks";
-import { OP_CARDS, OP_CARD_INDEX } from "@/games/one-piece/cards";
-import { deckCardMap, deckSize, leaderLife } from "@/games/one-piece/card-db";
+import { OP_CARDS } from "@/games/one-piece/cards";
+import { deckCardMap, deckSize, leaderLife, lookupCard } from "@/games/one-piece/card-db";
 import { validateDeck } from "@/games/one-piece/validate";
 import { counterDistribution, costCurve, successCount, totalCounterValue } from "@/games/one-piece/lab";
 import { onePiece, onePieceEngine } from "@/games/one-piece";
@@ -17,9 +17,9 @@ describe("sample decks", () => {
   });
   it.each(OP_SAMPLE_DECKS.map((d) => [d.name, d] as const))("%s is legal: 50 cards + leader", (_n, d) => {
     expect(deckSize(d)).toBe(50);
-    expect(OP_CARD_INDEX[d.leader]?.type).toBe("LEADER");
+    expect(lookupCard(undefined, d.leader)?.type).toBe("LEADER");
     for (const e of d.main) {
-      expect(OP_CARD_INDEX[e.number], e.number).toBeDefined();
+      expect(lookupCard(undefined, e.number), e.number).toBeDefined();
       expect(e.count).toBeLessThanOrEqual(4);
       expect(e.count).toBeGreaterThan(0);
     }
@@ -28,7 +28,7 @@ describe("sample decks", () => {
     expect(v.legal).toBe(true);
   });
   it("covers a dual-colour leader (4 life) and single-colour leaders (5 life)", () => {
-    const lives = OP_SAMPLE_DECKS.map((d) => leaderLife(OP_CARD_INDEX[d.leader]));
+    const lives = OP_SAMPLE_DECKS.map((d) => leaderLife(lookupCard(undefined, d.leader)!));
     expect(lives).toContain(4);
     expect(lives).toContain(5);
   });
@@ -87,11 +87,13 @@ describe("lab stats", () => {
     expect(successCount(d, { kind: "counter", min: 2000 })).toBe(counterDistribution(d)[2].count);
     expect(successCount(d, { kind: "type", type: "EVENT" })).toBe(10);
     expect(successCount(d, { kind: "type", type: "STAGE" })).toBe(2);
-    expect(successCount(d, { kind: "trigger" })).toBe(4 + 4 + 4 + 2);
+    // Catalog [Trigger] cards: ST01-002 ×4, OP01-026 ×4, ST01-014 ×2
+    expect(successCount(d, { kind: "trigger" })).toBe(4 + 4 + 2);
   });
   it("total counter value includes event counters", () => {
-    // Red Zoro: chars 2×2000 + 4×1000×6 (ST01-006, OP01-016, OP01-013, ST01-011, OP01-017, OP01-021) + events 4×4000 + 4×2000 + 2×3000
-    expect(totalCounterValue(d)).toBe(4000 + 24000 + 16000 + 8000 + 6000);
+    // Red Zoro (catalog stats): chars OP01-006 2×2000 + OP01-013/ST01-011 8×2000 + OP01-016/OP01-017/ST01-002/OP01-024 16×1000
+    // + events OP01-026 4×4000 + OP01-029 4×2000 + ST01-014 2×3000
+    expect(totalCounterValue(d)).toBe(4000 + 16000 + 16000 + 16000 + 8000 + 6000);
   });
 });
 

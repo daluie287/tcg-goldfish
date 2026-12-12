@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Btn, Disclaimer, Modal, TopBar } from "@/components/ui";
 import { deckSize, leaderLife, lookupCard, placeholderCard, resolveCard } from "../card-db";
 import { OP_CARDS } from "../cards";
+import { opCatalogCard, opCatalogCards } from "../catalog";
 import { exportDecklist, importDecklist, type ImportResult } from "../import";
 import { OP_RULES } from "../rules";
 import { OP_COLORS, OP_TYPES, type OPCard, type OPCardType, type OPColor, type OPDeck } from "../types";
@@ -74,7 +75,8 @@ export function DeckManager() {
   };
 
   const leaderOptions = useMemo(() => {
-    const builtIn = OP_CARDS.filter((c) => c.type === "LEADER");
+    const catalog = opCatalogCards();
+    const builtIn = (catalog.length > 0 ? catalog : OP_CARDS).filter((c) => c.type === "LEADER");
     const custom = Object.values(deck.customCards).filter((c) => c.type === "LEADER" && !builtIn.some((b) => b.number === c.number));
     return [...builtIn, ...custom];
   }, [deck.customCards]);
@@ -374,6 +376,13 @@ function CardEditor({
   const [n, setN] = useState<number | null>(count);
   const [err, setErr] = useState<string | null>(null);
   const set = <K extends keyof OPCard>(key: K, v: OPCard[K]) => setC((prev) => ({ ...prev, [key]: v }));
+  const [catalogHit, setCatalogHit] = useState(false);
+  /** Typing / pasting a known card number auto-fills real stats from the bundled catalog. */
+  const fillFromCatalog = (value: string) => {
+    const hit = opCatalogCard(value);
+    setCatalogHit(!!hit);
+    setC((prev) => (hit ? { ...structuredClone(hit), number: value } : { ...prev, number: value }));
+  };
   const num = (v: string) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   const field = "min-h-11 w-full rounded-lg bg-slate-800 px-3";
   const setColor = (i: 0 | 1, v: string) => {
@@ -409,7 +418,12 @@ function CardEditor({
       <fieldset disabled={readOnly} className="grid gap-2 sm:grid-cols-2">
         <label className="text-sm">
           Number
-          <input className={field} value={c.number} data-testid="card-number" disabled={!isNew} onChange={(e) => set("number", e.target.value)} placeholder="OP01-016" />
+          <input className={field} value={c.number} data-testid="card-number" disabled={!isNew} onChange={(e) => fillFromCatalog(e.target.value)} placeholder="OP01-016" />
+          {isNew && catalogHit && (
+            <span className="mt-1 block text-xs text-emerald-300" data-testid="card-catalog-hit">
+              Filled from the card catalog
+            </span>
+          )}
         </label>
         <label className="text-sm">
           Name

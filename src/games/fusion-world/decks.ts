@@ -1,7 +1,7 @@
 /**
  * Ready-to-play sample decks (exactly 1 leader + 50 cards each).
- * Archetypes are modelled on real Fusion World strategies; card data is
- * concise reference data and may differ from printed cards.
+ * Every number is a real card in the bundled catalog (data/catalog.json, see
+ * `npm run sync-cards`); stats are looked up from the catalog at runtime.
  */
 import type { FWDeck } from "./types";
 
@@ -23,11 +23,11 @@ export const FW_SAMPLE_DECKS: readonly FWDeck[] = [
     "Red Son Goku Aggro",
     "FB01-001",
     [
-      ["FB01-002", 4], ["FB01-003", 4], ["FB01-010", 4], ["FB01-014", 4], ["FB01-004", 4],
-      ["FB01-005", 4], ["FB01-006", 4], ["FB01-007", 4], ["FB01-009", 4], ["FB01-008", 4],
-      ["FB01-011", 4], ["FB01-012", 4], ["FB01-013", 2],
+      ["FB01-004", 4], ["FB01-005", 4], ["FB01-018", 4], ["FB01-013", 4], ["FB01-014", 4],
+      ["FB01-020", 4], ["FB01-027", 4], ["FB01-012", 4], ["FB01-015", 4], ["FB01-016", 4],
+      ["FB01-008", 4], ["FB01-030", 4], ["FB01-023", 2],
     ],
-    "Curve out with cheap Goku support, attack every turn, awaken at 4 life for extra cards.",
+    "Universe 7 aggro: curve out with cheap Universe 7 support, attack every turn, awaken at 4 life for the team-wide +5000.",
   ),
   deck(
     "sample-blue-vegeta",

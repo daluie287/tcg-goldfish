@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CatalogGate } from "@/components/CatalogGate";
 import { ClientOnly } from "@/components/ClientOnly";
 import { SoloGame } from "@/games/fusion-world/ui/SoloGame";
 
@@ -7,7 +8,9 @@ export const metadata: Metadata = { title: "Solo Goldfish · Fusion World · TCG
 export default function Page() {
   return (
     <ClientOnly>
-      <SoloGame />
+      <CatalogGate game="fusion-world">
+        <SoloGame />
+      </CatalogGate>
     </ClientOnly>
   );
 }

@@ -1,6 +1,5 @@
 import { mergeEntries, parseDecklist, type ParseError } from "@/core/decklist-parser";
 import { lookupCard, placeholderCard, placeholderLeader } from "./card-db";
-import { OP_CARD_INDEX } from "./cards";
 import { OP_RULES } from "./rules";
 import type { OPCard, OPDeck } from "./types";
 
@@ -41,12 +40,12 @@ export function importDecklist(text: string, name: string, id: string): ImportRe
   const placeholders: string[] = [];
   const entries = mergeEntries(parsed.entries);
 
-  const isLeaderNumber = (num: string) => OP_CARD_INDEX[num]?.type === "LEADER";
+  const isLeaderNumber = (num: string) => lookupCard(undefined, num)?.type === "LEADER";
   let leaderEntry = entries.find((e) => e.leader) ?? entries.find((e) => isLeaderNumber(e.number));
   // Sim exports (OPTCGSim / Egman) list the leader first as "1xOP01-001" with no header:
   // 1 copy first + 51 cards in total ⇒ the first line is the leader.
   const total = entries.reduce((n, e) => n + e.count, 0);
-  if (!leaderEntry && entries.length > 1 && entries[0].count === 1 && !OP_CARD_INDEX[entries[0].number] && total === OP_RULES.deckSize + 1) {
+  if (!leaderEntry && entries.length > 1 && entries[0].count === 1 && !lookupCard(undefined, entries[0].number) && total === OP_RULES.deckSize + 1) {
     leaderEntry = entries[0];
   }
   if (!leaderEntry && entries.length > 0) warnings.push("No leader line found — choose a leader in the builder.");

@@ -28,6 +28,10 @@ export interface OPCard {
   rush?: boolean;
   blocker?: boolean;
   effect: string;
+  /** Types, e.g. "Straw Hat Crew / Supernovas" (catalog data). */
+  traits?: string;
+  /** Attribute, e.g. "Slash" (catalog data). */
+  attribute?: string;
   /** True when created from an unknown imported number; user should edit. */
   placeholder?: boolean;
 }
